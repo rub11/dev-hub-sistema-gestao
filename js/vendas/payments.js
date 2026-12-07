@@ -1,6 +1,6 @@
 /* =========================================================
    DEV HUB · Vendas · payments.js
-   Múltiplas formas de pagamento por venda.
+   Múltiplas formas de pagamento por venda com suporte a Troco.
    ========================================================= */
 (function () {
   'use strict';
@@ -54,7 +54,6 @@
         `<div class="dh-select-option ${m.code === row.method ? 'is-selected' : ''}" data-value="${m.code}">${m.label}</div>`
       ).join('');
 
-      // Formata o texto das parcelas (ex: 1x à vista ou 2x de R$ 50)
       let instLabel = '1x à vista';
       if (row.installment_count > 1 && row.installment_value) {
         instLabel = `${row.installment_count}x de ${utils.formatMoney(row.installment_value)}`;
@@ -206,7 +205,6 @@
   function populateInstallmentsMenu(idx, menu, labelEl) {
     const row = rows[idx];
     
-    // Se o valor digitado for 0, pega o valor que falta alocar (ou o total do carrinho) para calcular
     let total = Number(row.amount) || 0;
     if (total <= 0) {
       total = getTotalFromCart() - getAllocated();
@@ -250,7 +248,6 @@
         e.stopPropagation();
         const n = Number(opt.dataset.val) || 1;
         
-        // Se o input de valor estava zerado, preenche automaticamente ao escolher a parcela
         if (Number(row.amount) <= 0) {
            row.amount = total;
            const inputAmount = document.querySelector(`.payment-row[data-idx="${idx}"] [data-action="amount"]`);
@@ -295,10 +292,15 @@
     return v;
   }
 
+  function hasCashPayment() {
+    return rows.some(r => r.method === 'cash' && Number(r.amount) > 0);
+  }
+
   function recalc() {
     const total = getTotal();
     const allocated = getAllocated();
     const diff = utils.round2(total - allocated);
+    const hasCash = hasCashPayment();
 
     const row = $('payments-balance-row');
     const label = $('payments-balance-label');
@@ -319,10 +321,16 @@
         row.classList.add('payments-summary__row--warn');
         label.textContent = 'Falta alocar';
         value.textContent = utils.formatMoney(diff);
-      } else {
-        row.classList.add('payments-summary__row--err');
-        label.textContent = 'Excesso';
-        value.textContent = utils.formatMoney(-diff);
+      } else { // diff < 0
+        if (hasCash) {
+          row.classList.add('payments-summary__row--ok');
+          label.textContent = 'Troco';
+          value.textContent = utils.formatMoney(-diff);
+        } else {
+          row.classList.add('payments-summary__row--err');
+          label.textContent = 'Excesso';
+          value.textContent = utils.formatMoney(-diff);
+        }
       }
     }
 
@@ -336,6 +344,11 @@
     const total = getTotalFromCart();
     const allocated = getAllocated();
     if (total <= 0) return false;
+    
+    if (hasCashPayment()) {
+      return allocated >= total - 0.01;
+    }
+
     return Math.abs(total - allocated) < 0.01;
   }
 

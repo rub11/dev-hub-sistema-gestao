@@ -12,7 +12,7 @@
   let timer = null;
 
   /* ---------------------------------------------------------
-     Estilos (injetados)
+     Estilos (injetados com suporte a Light/Dark Mode)
      --------------------------------------------------------- */
   function injectStyles() {
     if (document.getElementById('dh-pp-styles')) return;
@@ -21,9 +21,9 @@
     s.textContent = `
       .dh-pp-backdrop {
         position: fixed; inset: 0; z-index: 9999;
-        background: rgba(3,6,12,.72);
-        backdrop-filter: blur(8px) saturate(140%);
-        -webkit-backdrop-filter: blur(8px) saturate(140%);
+        background: rgba(0,0,0,.6);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
         display: flex; align-items: center; justify-content: center;
         padding: 20px;
         animation: dh-pp-fade 180ms ease-out;
@@ -33,34 +33,35 @@
 
       .dh-pp-card {
         width: 100%; max-width: 620px;
-        background: linear-gradient(180deg, #0e1420 0%, #0a0f18 100%);
-        border: 1px solid rgba(255,255,255,.1);
-        border-radius: 18px;
-        box-shadow: 0 30px 80px -20px rgba(0,0,0,.8);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: 0 20px 60px -12px rgba(0,0,0,.4);
         display: flex; flex-direction: column;
         max-height: 80vh;
         overflow: hidden;
-        color: #e6eaf2;
+        color: var(--text);
         font-family: inherit;
       }
 
       .dh-pp-head {
         display: flex; align-items: center; justify-content: space-between;
-        padding: 18px 22px;
-        border-bottom: 1px solid rgba(255,255,255,.06);
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border);
       }
-      .dh-pp-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+      .dh-pp-head h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--text); }
       .dh-pp-close {
         appearance: none; border: 0; background: transparent;
-        color: #8b95a7; cursor: pointer;
+        color: var(--text-muted); cursor: pointer;
         width: 32px; height: 32px; border-radius: 8px;
         font-size: 22px; line-height: 1;
         display: grid; place-items: center;
+        transition: 0.2s;
       }
-      .dh-pp-close:hover { background: rgba(255,255,255,.06); color: #e6eaf2; }
+      .dh-pp-close:hover { background: var(--surface-2); color: var(--text); }
 
       .dh-pp-body {
-        padding: 18px 22px 22px;
+        padding: 16px 20px 20px;
         overflow: hidden;
         display: flex; flex-direction: column; gap: 14px;
       }
@@ -68,100 +69,68 @@
       .dh-pp-search input {
         width: 100%;
         box-sizing: border-box;
-        background: rgba(255,255,255,.04);
-        border: 1px solid rgba(99,102,241,.5);
-        box-shadow: 0 0 0 3px rgba(99,102,241,.15);
+        background: var(--surface-2);
+        border: 1px solid var(--border-strong);
         border-radius: 10px;
-        color: #f0f4fa;
+        color: var(--text);
         padding: 12px 14px;
         font-size: 14px;
         outline: none;
-        font-family: inherit;
+        transition: 0.2s;
       }
-      .dh-pp-search input::placeholder { color: #6b7688; }
+      .dh-pp-search input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-ring);
+      }
+      .dh-pp-search input::placeholder { color: var(--text-muted); }
 
       .dh-pp-results {
-        flex: 1;
-        min-height: 0;
-        max-height: 420px;
+        flex: 1; min-height: 0; max-height: 400px;
         overflow-y: auto;
-        display: flex; flex-direction: column; gap: 4px;
+        display: flex; flex-direction: column; gap: 6px;
         padding-right: 4px;
       }
       .dh-pp-results::-webkit-scrollbar { width: 6px; }
       .dh-pp-results::-webkit-scrollbar-thumb {
-        background: rgba(255,255,255,.1); border-radius: 3px;
+        background: var(--border-strong); border-radius: 3px;
       }
 
       .dh-pp-item {
         appearance: none;
-        display: flex; flex-direction: column; gap: 3px;
+        display: flex; flex-direction: column; gap: 4px;
         text-align: left;
-        padding: 11px 14px;
+        padding: 12px 14px;
         border-radius: 10px;
-        border: 1px solid rgba(255,255,255,.05);
-        background: rgba(255,255,255,.02);
-        color: #e6eaf2;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
         cursor: pointer;
         font-family: inherit;
-        transition: background .12s ease, border-color .12s ease;
+        transition: all 0.15s ease;
       }
       .dh-pp-item:hover {
-        background: rgba(99,102,241,.1);
-        border-color: rgba(99,102,241,.4);
+        background: var(--surface-2);
+        border-color: var(--accent);
+        transform: translateY(-1px);
       }
       .dh-pp-item__name {
-        font-size: 13.5px; font-weight: 600; color: #f0f4fa;
+        font-size: 14px; font-weight: 600; color: var(--text);
       }
       .dh-pp-item__meta {
-        font-size: 11.5px; color: #8b95a7;
+        font-size: 12px; color: var(--text-muted);
         font-family: ui-monospace, "SF Mono", Menlo, monospace;
       }
       .dh-pp-item__meta .low {
-        color: #fbbf24; font-weight: 600;
+        color: var(--danger); font-weight: 600;
       }
       .dh-pp-empty {
-        padding: 30px 20px;
-        text-align: center;
-        color: #6b7688;
-        font-size: 13px;
-      }
-
-      .product-picker-btn {
-        flex: 1;
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        padding: 12px 14px;
-        border-radius: 10px;
-        border: 1px solid rgba(255,255,255,.1);
-        background: rgba(255,255,255,.03);
-        color: #8b95a7;
-        font-size: 13.5px;
-        font-family: inherit;
-        text-align: left;
-        cursor: pointer;
-        transition: all .15s ease;
-        min-width: 0;
-      }
-      .product-picker-btn:hover {
-        border-color: rgba(99,102,241,.5);
-        background: rgba(99,102,241,.06);
-        color: #a5b4fc;
-      }
-      .product-picker-btn svg { flex: none; }
-      .product-picker-btn span {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        padding: 30px 20px; text-align: center;
+        color: var(--text-muted); font-size: 13px;
       }
     `;
     document.head.appendChild(s);
   }
 
-  /* ---------------------------------------------------------
-     Modal
-     --------------------------------------------------------- */
   function build() {
     const m = document.createElement('div');
     m.className = 'dh-pp-backdrop';
@@ -215,9 +184,6 @@
     document.body.style.overflow = '';
   }
 
-  /* ---------------------------------------------------------
-     Busca
-     --------------------------------------------------------- */
   function onSearch(e) {
     clearTimeout(timer);
     const q = e.target.value.trim().toLowerCase();
@@ -233,9 +199,6 @@
     }, 120);
   }
 
-  /* ---------------------------------------------------------
-     Render
-     --------------------------------------------------------- */
   function escapeHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -282,19 +245,14 @@
     });
   }
 
-  /* ---------------------------------------------------------
-     Pick — seleciona o produto
-     --------------------------------------------------------- */
   function pick(product) {
     close();
 
-    /* Se existir handler global, delega */
     if (DH.productSearch && typeof DH.productSearch.selectProduct === 'function') {
       DH.productSearch.selectProduct(product);
       return;
     }
 
-    /* Fallback: preenche o product-pick diretamente */
     const $ = (id) => document.getElementById(id);
 
     const pickWrap  = $('product-pick');
@@ -317,8 +275,7 @@
     if (qtyEl)     qtyEl.value = '1';
 
     if (imgEl && phEl) {
-      const img = product.image_url
-        || (Array.isArray(product.image_urls) && product.image_urls[0]);
+      const img = product.image_url || (Array.isArray(product.image_urls) && product.image_urls[0]);
       if (img) {
         imgEl.src = img;
         imgEl.style.display = '';
@@ -334,12 +291,8 @@
     if (DH.state) DH.state.pickedProduct = product;
   }
 
-  /* ---------------------------------------------------------
-     Boot
-     --------------------------------------------------------- */
   function boot() {
     injectStyles();
-
     const btn = document.getElementById('open-product-picker');
     if (btn) btn.addEventListener('click', open);
   }

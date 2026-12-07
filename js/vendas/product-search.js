@@ -1,9 +1,6 @@
 /* =========================================================
    DEV HUB · Vendas · product-search.js
    Busca/autocomplete de produto + preview.
-   Regras:
-     • Modo orçamento → permite adicionar sem estoque (com aviso)
-     • Modo venda     → exige toggle "Vender sem estoque"
    ========================================================= */
 (function () {
   'use strict';
@@ -13,8 +10,11 @@
   const els = {};
   let debounce = null;
 
+  // CORREÇÃO: Adicionado 'quote_edit' e 'from_quote'
   function isQuoteMode() {
-    return state.formMode === 'quote';
+    return state.formMode === 'quote' || 
+           state.formMode === 'quote_edit' || 
+           state.formMode === 'from_quote';
   }
 
   function setup() {
@@ -68,8 +68,7 @@
     else showTop();
     if (window.innerWidth <= 720) {
       setTimeout(() => {
-        try { els.input.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-        catch (e) {}
+        try { els.input.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
       }, 250);
     }
   }
@@ -118,9 +117,7 @@
     if (items.length === 0) {
       const li = document.createElement('li');
       li.className = 'product-suggestions__empty';
-      li.textContent = query
-        ? 'Nenhum produto encontrado para "' + query + '".'
-        : 'Nenhum produto cadastrado.';
+      li.textContent = query ? 'Nenhum produto encontrado para "' + query + '".' : 'Nenhum produto cadastrado.';
       ul.appendChild(li);
       ul.hidden = false;
       els.input.setAttribute('aria-expanded', 'true');
@@ -141,10 +138,7 @@
         img.src = p.image_url; img.alt = ''; img.loading = 'lazy';
         thumb.appendChild(img);
       } else {
-        thumb.innerHTML =
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"' +
-          ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-          '<path d="m21 8-9-5-9 5v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 21v-8"/></svg>';
+        thumb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m21 8-9-5-9 5v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 21v-8"/></svg>';
       }
 
       const info = document.createElement('div');
@@ -205,8 +199,7 @@
       state.productSuggestionIndex = (state.productSuggestionIndex + 1) % Math.max(1, len);
       highlight(); e.preventDefault();
     } else if (e.key === 'ArrowUp') {
-      state.productSuggestionIndex =
-        (state.productSuggestionIndex - 1 + Math.max(1, len)) % Math.max(1, len);
+      state.productSuggestionIndex = (state.productSuggestionIndex - 1 + Math.max(1, len)) % Math.max(1, len);
       highlight(); e.preventDefault();
     } else if (e.key === 'Enter') {
       const item = state.productSuggestions[state.productSuggestionIndex];
@@ -234,16 +227,11 @@
     try { els.input.focus(); } catch (e) {}
   }
 
-  /* =========================================================
-     PICK — com guardas para elementos opcionais
-     ========================================================= */
   function pick(product) {
     state.pickedProduct = product;
     closeSuggestions();
 
-    if (els.input) {
-      els.input.value = product.name || '';
-    }
+    if (els.input) els.input.value = product.name || '';
     state.productQuery = product.name || '';
     if (els.clear) els.clear.hidden = false;
 
@@ -286,22 +274,15 @@
       if (falta && quoteMode) {
         els.pickWarn.hidden = false;
         els.pickWarn.classList.add('product-pick__warn--info');
-        els.pickWarn.innerHTML =
-          '⚠️ Este item <strong>está em falta</strong> no estoque. ' +
-          'Você pode incluir no orçamento normalmente — ' +
-          'a falta será considerada na hora de virar venda.';
+        els.pickWarn.innerHTML = '⚠️ Este item <strong>está em falta</strong> no estoque. Você pode incluir no orçamento normalmente — a falta será considerada na hora de virar venda.';
       } else if (falta && !allowNoStock) {
         els.pickWarn.hidden = false;
         els.pickWarn.classList.remove('product-pick__warn--info');
-        els.pickWarn.innerHTML =
-          '⚠️ Estoque insuficiente. Marque <strong>"Vender sem estoque"</strong> no resumo ' +
-          'para continuar — a venda ficará pendente de aprovação do gestor.';
+        els.pickWarn.innerHTML = '⚠️ Estoque insuficiente. Marque <strong>"Vender sem estoque"</strong> no resumo para continuar — a venda ficará pendente de aprovação do gestor.';
       } else if (falta && allowNoStock && !quoteMode) {
         els.pickWarn.hidden = false;
         els.pickWarn.classList.remove('product-pick__warn--info');
-        els.pickWarn.innerHTML =
-          '⚠️ Vendendo <strong>sem estoque</strong>. ' +
-          'A venda ficará pendente de aprovação do gestor.';
+        els.pickWarn.innerHTML = '⚠️ Vendendo <strong>sem estoque</strong>. A venda ficará pendente de aprovação do gestor.';
       } else {
         els.pickWarn.hidden = true;
       }
@@ -338,10 +319,7 @@
     const alreadyQty = existing ? existing.quantity : 0;
 
     if (alreadyQty + qty > stock && !quoteMode && !allowNoStock) {
-      DH.cart.showFeedback(
-        'Estoque insuficiente para "' + product.name + '". ' +
-        'Marque "Vender sem estoque" no resumo se quiser continuar.'
-      );
+      DH.cart.showFeedback('Estoque insuficiente para "' + product.name + '". Marque "Vender sem estoque" no resumo se quiser continuar.');
       return;
     }
 

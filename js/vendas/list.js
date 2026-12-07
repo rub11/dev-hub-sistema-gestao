@@ -1,250 +1,221 @@
 /* =========================================================
    DEV HUB · Vendas · list.js
-   Listagem, filtro, busca e renderização da tabela.
+   Renderização, busca avançada e filtros múltiplos.
    ========================================================= */
 (function () {
   'use strict';
   const DH = window.DH;
-  const { state, utils, ui } = DH;
+  const { state, utils } = DH;
 
-  async function fetchSalesWithJoin() {
-    const { data, error } = await window.db
-      .from('sales').select('*, customers(name)')
-      .order('created_at', { ascending: false });
-    if (error) { console.warn('[DEV HUB] Join falhou; fallback.', error); return null; }
-    return data || [];
-  }
+  async function loadSales() {
+    if (DH.ui && DH.ui.showLoading) DH.ui.showLoading(true);
+    try {
+      const { data, error } = await window.db
+        .from('sales')
+        .select(`
+          *,
+          customers ( name, cpf_cnpj )
+        `)
+        .order('created_at', { ascending: false });
 
-  async function fetchSalesWithoutJoin() {
-    const { data, error } = await window.db
-      .from('sales').select('*').order('created_at', { ascending: false });
-    if (error) { console.error('[DEV HUB] Falha ao carregar vendas:', error); return null; }
+      if (error) throw error;
 
-    const sales = data || [];
-    const ids = sales.map(s => s.customer_id).filter(Boolean);
-    if (ids.length === 0) return sales;
-
-    const { data: customers, error: custErr } = await window.db
-      .from('customers').select('id, name').in('id', ids);
-    if (custErr) return sales;
-
-    const map = {};
-    (customers || []).forEach(c => { map[c.id] = c.name; });
-    return sales.map(s => {
-      if (s.customer_id && map[s.customer_id]) {
-        return Object.assign({}, s, { customers: { name: map[s.customer_id] } });
+      state.sales = data || [];
+      if (DH.ui && DH.ui.showLoading) DH.ui.showLoading(false);
+      
+      const countEl = document.getElementById('sales-count');
+      if (countEl) {
+        countEl.textContent = state.sales.length === 1 
+          ? '1 venda registrada' 
+          : `${state.sales.length} vendas registradas`;
       }
-      return s;
+
+      populateSellerFilter();
+      applyFilter();
+    } catch (e) {
+      console.error('[DEV HUB] loadSales:', e);
+      if (DH.ui && DH.ui.showLoading) DH.ui.showLoading(false);
+      if (DH.toast) DH.toast('Erro ao carregar vendas.', 'error');
+    }
+  }
+
+  function populateSellerFilter() {
+    const select = document.getElementById('filter-vendedor');
+    if (!select) return;
+
+    const sellers = [...new Set(state.sales.map(s => s.created_by_name).filter(Boolean))];
+    select.innerHTML = '<option value="todos">Vendedor</option>';
+    
+    sellers.sort().forEach(name => {
+      const opt = document.createElement('option');
+      opt.value = name.toLowerCase();
+      opt.textContent = name;
+      select.appendChild(opt);
     });
-  }
-
-  function updateCountLabel() {
-    const total = state.sales.length;
-    const label = document.getElementById('sales-count');
-    if (!label) return;
-    if (total === 0) { label.textContent = 'Nenhuma venda registrada'; return; }
-    label.textContent = total === 1 ? '1 venda registrada' : total + ' vendas registradas';
-  }
-
-  function applyFilter() {
-    if (!state.search) {
-      state.filtered = state.sales.slice();
-    } else {
-      const term = state.search;
-      state.filtered = state.sales.filter(s =>
-        utils.matches(utils.formatSaleNumberSearch(s), term) ||
-        utils.matches(utils.customerNameOf(s), term) ||
-        utils.matches(s.created_by_name || '', term) ||
-        utils.matches(DH.PAYMENT_LABELS[s.payment_method || ''] || s.payment_method, term)
-      );
-    }
-    renderSalesTable();
-  }
-
-  function createCell(text, className) {
-    const cell = document.createElement('td');
-    cell.textContent = text;
-    if (className) cell.className = className;
-    return cell;
-  }
-
-  function buildStatusBadge(status) {
-    const info = utils.statusInfo(status);
-    const badge = document.createElement('span');
-    badge.className = 'badge ' + info.modifier;
-    badge.textContent = info.label;
-    return badge;
-  }
-
-  /* =========================================================
-     Badge de pagamento (não pago / parcial / pago + parcelas)
-     ========================================================= */
-  function buildPaymentBadge(sale) {
-    const total   = utils.toNumber(sale.total, 0);
-    const deposit = utils.toNumber(sale.deposit_amount, 0);
-    const wrap = document.createElement('span');
-
-    const instSuffix = (sale.installment_count && sale.installment_count > 1)
-      ? ' · ' + sale.installment_count + 'x'
-      : '';
-
-    if (deposit <= 0) {
-      wrap.className = 'badge badge--muted';
-      wrap.textContent = 'Não pago' + instSuffix;
-      return wrap;
-    }
-    if (deposit >= total) {
-      wrap.className = 'badge badge--success';
-      wrap.textContent = 'Pago' + instSuffix;
-      return wrap;
-    }
-    wrap.className = 'badge badge--warning';
-    wrap.textContent = 'Parcial ' + utils.formatMoney(deposit) + instSuffix;
-    return wrap;
-  }
-
-  function buildActionsCell(sale) {
-    const cell = document.createElement('td');
-    cell.className = 'cell--num';
-    const wrap = document.createElement('div');
-    wrap.className = 'row-actions';
-
-    /* 👁️ Ver detalhes */
-    const viewBtn = document.createElement('button');
-    viewBtn.type = 'button';
-    viewBtn.className = 'row-action';
-    viewBtn.title = 'Ver detalhes';
-    viewBtn.setAttribute('aria-label', 'Ver detalhes da venda ' + utils.formatSaleNumber(sale));
-    viewBtn.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"' +
-      ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/>' +
-      '<circle cx="12" cy="12" r="3"/></svg>';
-    viewBtn.addEventListener('click', () => DH.modalDetail.open(sale));
-    wrap.appendChild(viewBtn);
-
-    /* ✏️ Corrigir */
-    const jaCorrigida = sale.status === 'corrected' ||
-                        sale.status === 'replaced' ||
-                        !!sale.corrected_at;
-
-    if (state.perms.correct && !jaCorrigida) {
-      const correctBtn = document.createElement('button');
-      correctBtn.type = 'button';
-      correctBtn.className = 'row-action';
-      correctBtn.title = 'Corrigir venda';
-      correctBtn.setAttribute('aria-label', 'Corrigir venda ' + utils.formatSaleNumber(sale));
-      correctBtn.innerHTML =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"' +
-        ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-        '<path d="M12 20h9"/>' +
-        '<path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>' +
-        '<path d="M18 9v6"/><path d="M15 12h6"/></svg>';
-      correctBtn.addEventListener('click', () => DH.form.openCorrectSale(sale));
-      wrap.appendChild(correctBtn);
-    }
-
-    cell.appendChild(wrap);
-    return cell;
-  }
-
-  function buildSaleRow(sale) {
-    const row = document.createElement('tr');
-    row.dataset.id = sale.id || '';
-    row.appendChild(createCell(utils.formatSaleNumber(sale), 'sale-number'));
-    row.appendChild(createCell(utils.customerNameOf(sale), 'cell--muted'));
-    row.appendChild(createCell(utils.formatDateTime(sale.created_at), 'cell--muted'));
-    row.appendChild(createCell(utils.formatMoney(sale.total), 'cell--num cell-price'));
-
-    const paymentCell = document.createElement('td');
-    paymentCell.appendChild(buildPaymentBadge(sale));
-    row.appendChild(paymentCell);
-
-    row.appendChild(createCell(utils.paymentLabel(sale.payment_method), 'cell--muted'));
-
-    const statusCell = document.createElement('td');
-    statusCell.appendChild(buildStatusBadge(sale.status));
-    row.appendChild(statusCell);
-
-    row.appendChild(createCell(sale.created_by_name || '—', 'cell--muted'));
-    row.appendChild(buildActionsCell(sale));
-    return row;
   }
 
   function renderSalesTable() {
     const tbody = document.getElementById('sales-body');
-    const tableWrap = document.getElementById('sales-table-wrap');
-    if (!tbody || !tableWrap) return;
+    const wrap = document.getElementById('sales-table-wrap');
+    const empty = document.getElementById('sales-empty');
+    if (!tbody) return;
 
-    if (state.sales.length === 0) {
-      tableWrap.hidden = true;
-      ui.showEmptyState(
-        'Nenhuma venda registrada ainda.',
-        state.perms.create
-          ? 'Comece registrando sua primeira venda.'
-          : 'Assim que houver vendas, elas aparecerão aqui.',
-        state.perms.create
-      );
-      return;
-    }
-    if (state.filtered.length === 0) {
-      tableWrap.hidden = true;
-      ui.showEmptyState('Nenhuma venda encontrada.',
-                        'Ajuste a busca para encontrar a venda desejada.', false);
+    if (!state.filtered || state.filtered.length === 0) {
+      tbody.innerHTML = '';
+      if (!state.sales || state.sales.length === 0) {
+        if (wrap) wrap.hidden = true;
+        if (empty) empty.hidden = false;
+      } else {
+        if (empty) empty.hidden = true;
+        if (wrap) wrap.hidden = false;
+      }
       return;
     }
 
-    ui.hideEmptyState();
-    tableWrap.hidden = false;
-    tbody.innerHTML = '';
-    const fragment = document.createDocumentFragment();
-    state.filtered.forEach(sale => fragment.appendChild(buildSaleRow(sale)));
-    tbody.appendChild(fragment);
-  }
+    if (empty) empty.hidden = true;
+    if (wrap) wrap.hidden = false;
 
-  async function loadSales() {
-    ui.showLoading(true);
-    let rows = await fetchSalesWithJoin();
-    if (rows === null) rows = await fetchSalesWithoutJoin();
-    ui.showLoading(false);
+    tbody.innerHTML = state.filtered.map(sale => {
+      const statusInfo = utils.statusInfo(sale.status);
+      const formaPagamento = utils.paymentLabel(sale.payment_method);
+      
+      const isPago = sale.status === 'completed' || sale.status === 'corrected';
+      const badgePagamento = isPago 
+        ? '<span class="badge badge--success">Pago</span>' 
+        : '<span class="badge badge--muted">Pendente</span>';
 
-    if (rows === null) {
-      state.sales = []; state.filtered = [];
-      ui.showEmptyState('Não foi possível carregar as vendas.',
-                        'Tente novamente em alguns instantes.', false);
-      updateCountLabel();
-      DH.toast('Não foi possível carregar as vendas.', 'error');
-      return;
-    }
-    state.sales = rows;
-    applyFilter();
-    updateCountLabel();
-  }
+      const customerName = utils.customerNameOf(sale) || '—';
+      const dataFormatada = utils.formatDateTime(sale.created_at);
+      const totalFormatado = utils.formatMoney(sale.total);
 
-  function setupSearch() {
-    const input = document.getElementById('search-input');
-    if (!input) return;
-    input.addEventListener('input', () => {
-      state.search = input.value.trim().toLowerCase();
-      applyFilter();
+      return `
+        <tr data-id="${sale.id}" style="cursor: pointer;" title="Clique para ver os detalhes">
+          <td><span class="sale-number">${utils.formatSaleNumber(sale)}</span></td>
+          <td>${customerName}</td>
+          <td class="cell--muted">${dataFormatada}</td>
+          <td class="cell--num cell-price">${totalFormatado}</td>
+          <td>${badgePagamento}</td>
+          <td class="cell--muted">${formaPagamento}</td>
+          <td><span class="badge ${statusInfo.modifier}">${statusInfo.label}</span></td>
+          <td class="cell--muted">${sale.created_by_name || 'Sistema'}</td>
+          <td class="cell--num">
+            <div class="row-actions">
+              <button type="button" class="row-action" data-action="view" title="Ver detalhes completos">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    // Função auxiliar para abrir o modal com segurança
+    const openDetails = (id) => {
+      const sale = state.sales.find(s => s.id === id);
+      if (!sale) return;
+      
+      if (DH.modalDetail && typeof DH.modalDetail.open === 'function') {
+        DH.modalDetail.open(sale);
+      } else {
+        console.error('[DEV HUB] Módulo modal-detail.js não encontrado.');
+        if (DH.toast) DH.toast('Erro interno: Módulo de detalhes não carregou.', 'error');
+      }
+    };
+
+    // 1. Clique na linha inteira
+    tbody.querySelectorAll('tr').forEach(tr => {
+      tr.addEventListener('click', (e) => {
+        // Se clicou no botão do olho, não dispara duas vezes
+        if (e.target.closest('[data-action="view"]')) return;
+        openDetails(tr.dataset.id);
+      });
+    });
+
+    // 2. Clique direto no botão do olho
+    tbody.querySelectorAll('[data-action="view"]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation(); // Impede o clique na linha de disparar também
+        openDetails(btn.closest('tr').dataset.id);
+      });
     });
   }
 
+  function applyFilter() {
+    const search = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+    const status = document.getElementById('filter-status')?.value || 'todos';
+    const pagamento = document.getElementById('filter-pagamento')?.value || 'todos';
+    const vendedor = document.getElementById('filter-vendedor')?.value || 'todos';
+    
+    const elInicio = document.getElementById('filter-data-inicio');
+    const elFim = document.getElementById('filter-data-fim');
+    const dtInicio = elInicio && elInicio.value ? new Date(elInicio.value + 'T00:00:00') : null;
+    const dtFim = elFim && elFim.value ? new Date(elFim.value + 'T23:59:59') : null;
+
+    state.filtered = state.sales.filter(sale => {
+      if (search) {
+        const num = String(sale.sale_number || '').toLowerCase();
+        const cliente = utils.customerNameOf(sale).toLowerCase();
+        const cpf = (sale.customers?.cpf_cnpj || '').toLowerCase();
+        const searchClean = search.replace(/\D/g, '');
+        const cpfClean = cpf.replace(/\D/g, '');
+        
+        if (!num.includes(search) && !cliente.includes(search) && !(searchClean && cpfClean.includes(searchClean))) return false;
+      }
+
+      if (status !== 'todos') {
+        const st = String(sale.status || '').toLowerCase();
+        if (status === 'concluidas' && !st.includes('complet') && !st.includes('conclu')) return false;
+        if (status === 'rejeitadas' && !st.includes('reject') && !st.includes('rejei')) return false;
+        if (status === 'pendentes' && !st.includes('pend') && !st.includes('aguard')) return false;
+        if (status === 'ativas' && (st.includes('complet') || st.includes('conclu') || st.includes('reject') || st.includes('rejei') || st.includes('cancel'))) return false;
+      }
+
+      if (pagamento !== 'todos' && sale.payment_method !== pagamento) return false;
+      if (vendedor !== 'todos' && String(sale.created_by_name || '').toLowerCase() !== vendedor) return false;
+
+      const dataVenda = new Date(sale.created_at);
+      if (dtInicio && dataVenda < dtInicio) return false;
+      if (dtFim && dataVenda > dtFim) return false;
+
+      return true;
+    });
+
+    renderSalesTable();
+  }
+
   function setupToolbar() {
-    const newBtn = document.getElementById('new-sale-btn');
-    const emptyNewBtn = document.getElementById('empty-new-btn');
-    if (newBtn) {
-      if (state.perms.create) newBtn.addEventListener('click', DH.form.openFormView);
-      else newBtn.hidden = true;
+    const newSaleBtn = document.getElementById('new-sale-btn');
+    if (newSaleBtn && !newSaleBtn.__bound) {
+      newSaleBtn.addEventListener('click', () => {
+        if (window.MODO_ORCAMENTO && DH.quotes && DH.quotes.openNewQuote) {
+          DH.quotes.openNewQuote();
+        } else if (DH.form && DH.form.openFormView) {
+          DH.form.openFormView();
+        }
+      });
+      newSaleBtn.__bound = true;
     }
-    if (emptyNewBtn) {
-      if (state.perms.create) emptyNewBtn.addEventListener('click', DH.form.openFormView);
-      else emptyNewBtn.hidden = true;
+    
+    const emptyNewBtn = document.getElementById('empty-new-btn');
+    if (emptyNewBtn && !emptyNewBtn.__bound) {
+      emptyNewBtn.addEventListener('click', () => {
+        if (window.MODO_ORCAMENTO && DH.quotes && DH.quotes.openNewQuote) {
+          DH.quotes.openNewQuote();
+        } else if (DH.form && DH.form.openFormView) {
+          DH.form.openFormView();
+        }
+      });
+      emptyNewBtn.__bound = true;
     }
   }
 
-  DH.list = {
-    loadSales, applyFilter, setupSearch, setupToolbar,
-    updateCountLabel, renderSalesTable
-  };
+  function setupSearch() {
+    const ids = ['search-input', 'filter-status', 'filter-pagamento', 'filter-vendedor', 'filter-data-inicio', 'filter-data-fim'];
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', applyFilter);
+    });
+  }
+
+  DH.list = { loadSales, renderSalesTable, applyFilter, setupToolbar, setupSearch };
 })();

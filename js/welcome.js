@@ -292,3 +292,103 @@
 
   function getIcon(key) { return ICONS[key] || ICONS.default; }
 })();
+/* =========================================================
+   RENDERIZADOR DO LEQUE DE OPÇÕES + FILTRO DE BUSCA
+   ========================================================= */
+(function renderWelcomeShortcuts() {
+  let allShortcuts = []; // Guarda todos os módulos disponíveis
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initShortcuts);
+  } else {
+    initShortcuts();
+  }
+
+  function initShortcuts() {
+    const container = document.getElementById('welcome-shortcuts');
+    const searchInput = document.getElementById('welcome-search');
+    if (!container) return;
+
+    // Espera o sistema de navegação (NAV) estar pronto
+    const checkNAV = setInterval(() => {
+      if (window.NAV && window.NAV.roles && typeof window.NAV.roles.visibleItems === 'function') {
+        clearInterval(checkNAV);
+        
+        // 1. Pega todos os itens permitidos e renderiza a primeira vez
+        allShortcuts = window.NAV.roles.visibleItems();
+        renderGrid(container, '');
+
+        // 2. Escuta a digitação na barra de pesquisa
+        if (searchInput) {
+          searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.trim().toLowerCase();
+            renderGrid(container, query);
+          });
+        }
+      }
+    }, 100);
+  }
+
+  // Função que desenha os cards baseado na pesquisa
+  function renderGrid(container, query) {
+    // Filtra os itens (bate pelo nome do módulo OU pelo nome da pasta/grupo)
+    const filtered = allShortcuts.filter(item => {
+      const matchLabel = item.label.toLowerCase().includes(query);
+      const matchGroup = item.group && item.group.toLowerCase().includes(query);
+      return matchLabel || matchGroup;
+    });
+
+    // Se não achar nada
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div style="text-align: center; color: var(--text-muted); padding: 40px 0; font-size: 14px;">
+          Nenhum módulo encontrado para "<strong>${query}</strong>".
+        </div>`;
+      return;
+    }
+
+    const groupOrder = window.NAV.GROUP_ORDER || [];
+    let html = '';
+
+    // Renderiza o Dashboard (se existir e não estiver filtrando por um grupo específico)
+    const dashItem = filtered.find(i => i.id === 'dashboard');
+    if (dashItem) {
+      html += `
+        <div class="welcome__shortcut-group">
+          <div class="welcome__shortcut-grid" style="grid-template-columns: 1fr;">
+            ${buildCard(dashItem)}
+          </div>
+        </div>
+      `;
+    }
+
+    // Renderiza os outros grupos
+    groupOrder.forEach(groupName => {
+      // Pega os itens do grupo atual que passaram no filtro
+      const items = filtered.filter(i => i.group === groupName);
+      if (items.length === 0) return; // Se o filtro não achou nada nesse grupo, esconde o grupo
+
+      html += `
+        <div class="welcome__shortcut-group">
+          <h3 class="welcome__shortcut-title">${groupName}</h3>
+          <div class="welcome__shortcut-grid">
+            ${items.map(item => buildCard(item)).join('')}
+          </div>
+        </div>
+      `;
+    });
+
+    container.innerHTML = html;
+  }
+
+  // Função auxiliar para gerar o card
+  function buildCard(item) {
+    const iconSvg = window.NAV.ICONS[item.icon] || '';
+    return `
+      <a href="${item.href}" class="welcome__shortcut-card">
+        <span class="welcome__shortcut-icon">${iconSvg}</span>
+        <span>${item.label}</span>
+      </a>
+    `;
+  }
+})();

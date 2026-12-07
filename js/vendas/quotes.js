@@ -1,7 +1,6 @@
 /* =========================================================
    DEV HUB · Vendas · quotes.js
-   Módulo de Orçamentos: listar, criar, imprimir, converter em venda,
-   EDITAR existente.
+   Módulo de Orçamentos: listar, criar, imprimir, aprovar/converter em venda.
    ========================================================= */
 (function () {
   'use strict';
@@ -9,11 +8,12 @@
   const { state, utils } = DH;
 
   const QUOTE_STATUS = {
-    draft:     { label: 'Rascunho',   cls: 'badge--draft' },
-    sent:      { label: 'Enviado',    cls: 'badge--sent' },
-    converted: { label: 'Convertido', cls: 'badge--converted' },
-    expired:   { label: 'Vencido',    cls: 'badge--expired' },
-    cancelled: { label: 'Cancelado',  cls: 'badge--cancelled' }
+    draft:     { label: 'Rascunho',   cls: 'badge--muted' },
+    sent:      { label: 'Enviado',    cls: 'badge--warning' },
+    approved:  { label: 'Aprovado',   cls: 'badge--success' },
+    converted: { label: 'Convertido', cls: 'badge--success' },
+    expired:   { label: 'Vencido',    cls: 'badge--danger' },
+    cancelled: { label: 'Cancelado',  cls: 'badge--danger' }
   };
 
   function padNum(n) {
@@ -112,8 +112,10 @@
 
     tbody.innerHTML = state.quotes.filtered.map(q => {
       const expired = isExpired(q);
-      const st = expired ? { label: 'Vencido', cls: 'badge--expired' } : statusInfo(q.status);
-      const canConvert = q.status !== 'converted' && q.status !== 'cancelled';
+      const st = expired ? { label: 'Vencido', cls: 'badge--danger' } : statusInfo(q.status);
+      
+      // Só permite aprovar/converter se não estiver já convertido ou cancelado
+      const canConvert = q.status !== 'converted' && q.status !== 'cancelled' && !expired;
       const canCancel  = q.status !== 'converted' && q.status !== 'cancelled';
 
       const deposit = utils.toNumber(q.deposit_amount, 0);
@@ -147,8 +149,8 @@
                 </svg>
               </button>
               ${canConvert ? `
-                <button class="row-action" data-qaction="convert" data-id="${q.id}" title="Converter em venda">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <button class="row-action" data-qaction="convert" data-id="${q.id}" title="Aprovar e Gerar Venda" style="color: var(--success); background: var(--success-soft);">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M20 6 9 17l-5-5"/>
                   </svg>
                 </button>
@@ -246,7 +248,7 @@
             <div class="modal__foot-actions">
               <button class="btn btn--ghost" data-print>🖨️ Imprimir</button>
               ${q.status !== 'converted' && q.status !== 'cancelled'
-                ? '<button class="btn btn--primary" data-convert>Converter em venda</button>' : ''}
+                ? '<button class="btn btn--primary" data-convert>Aprovar e Gerar Venda</button>' : ''}
             </div>
           </footer>
         </div>`;
@@ -309,7 +311,6 @@
       return;
     }
 
-    /* Busca o orçamento */
     const { data: q, error } = await window.db
       .from('quotes')
       .select('*')
@@ -327,14 +328,12 @@
       return;
     }
 
-    /* Busca itens */
     const { data: items } = await window.db
       .from('quote_items')
       .select('*')
       .eq('quote_id', quoteId)
       .order('created_at');
 
-    /* Limpa estado */
     state.editingSaleId = null;
     state.editingSale = null;
     state.correctingSaleId = null;
@@ -344,11 +343,8 @@
     state.noStock = false;
 
     if (DH.cart && DH.cart.reset) DH.cart.reset();
-
-    /* Carrega produtos/clientes */
     if (!state.formDataLoaded) await DH.form.loadFormData();
 
-    /* Popula carrinho */
     state.cart = (items || []).map(it => {
       const p = utils.findProduct(it.product_id);
       return {
@@ -361,11 +357,9 @@
       };
     });
 
-    /* Modo e view */
     DH.form.setFormMode('quote_edit', q);
     DH.form.showView('form');
 
-    /* Campos */
     const validField = document.getElementById('quote-valid-field');
     if (validField) validField.hidden = false;
     const noStockField = document.getElementById('no-stock-field');
@@ -403,7 +397,6 @@
     const validInput = document.getElementById('sale-valid-until');
     const validUntil = validInput ? validInput.value || null : null;
 
-    /* Se tem editingQuoteId, é update */
     if (state.editingQuoteId) {
       const { data, error } = await window.db
         .from('quotes')
@@ -423,7 +416,6 @@
 
       if (error) throw error;
 
-      /* Deleta itens antigos e insere os novos */
       await window.db.from('quote_items').delete().eq('quote_id', state.editingQuoteId);
 
       if (payload.items && payload.items.length > 0) {
@@ -443,7 +435,6 @@
       return data;
     }
 
-    /* Senão, é criação */
     const { data, error } = await window.db.rpc('create_quote', {
       p_customer_id:    payload.customer_id,
       p_subtotal:       payload.subtotal,
@@ -461,7 +452,7 @@
   }
 
   /* =========================================================
-     CANCELAR / CONVERTER
+     CANCELAR / APROVAR E CONVERTER
      ========================================================= */
   function cancelQuote(q) {
     const reason = window.prompt('Motivo do cancelamento (opcional):', '');
@@ -485,6 +476,7 @@
     }
   }
 
+  // ESTA É A FUNÇÃO DE APROVAÇÃO
   async function convertQuoteToSale(q) {
     if (q.status === 'converted' || q.status === 'cancelled') {
       DH.toast('Este orçamento não pode mais ser convertido.', 'info');
@@ -514,6 +506,7 @@
 
     const temSemEstoque = state.cart.some(it => it.quantity > it.stock_available);
 
+    // Prepara o estado para a tela de Vendas
     state.convertingFromQuote = q;
     state.editingSaleId = null;
     state.editingSale = null;
@@ -528,6 +521,10 @@
     if (validField) validField.hidden = true;
     const noStockField = document.getElementById('no-stock-field');
     if (noStockField) noStockField.hidden = false;
+    
+    // Habilita a área de pagamento para finalizar a venda
+    const paymentsField = document.getElementById('payments-field');
+    if (paymentsField) paymentsField.style.display = 'block';
 
     const noStockEl = document.getElementById('sale-no-stock');
     if (noStockEl) noStockEl.checked = temSemEstoque;
@@ -548,14 +545,20 @@
     const depositEl = document.getElementById('sale-deposit');
     if (depositEl) depositEl.value = String(utils.toNumber(q.deposit_amount, 0));
 
+    if (DH.payments) {
+       DH.payments.loadFromSale(q);
+    }
+
     DH.cart.render();
     DH.cart.recalc();
 
     if (temSemEstoque) {
       DH.toast(
-        'Orçamento convertido. Há itens sem estoque — a venda irá para aprovação do gestor.',
+        'Orçamento aprovado! Há itens sem estoque — a venda irá para aprovação do gestor.',
         'info'
       );
+    } else {
+      DH.toast('Orçamento aprovado. Confirme o pagamento para gerar a venda.', 'success');
     }
   }
 
@@ -571,64 +574,9 @@
   }
 
   /* =========================================================
-     TABS
-     ========================================================= */
-  function setupTabs() {
-    document.querySelectorAll('.sales-tab').forEach(btn => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-    });
-  }
-
-  function switchTab(tab) {
-    state.quotes.tab = tab;
-    document.querySelectorAll('.sales-tab').forEach(b => {
-      const on = b.dataset.tab === tab;
-      b.classList.toggle('is-active', on);
-      b.setAttribute('aria-selected', String(on));
-    });
-
-    const isSales = tab === 'sales';
-
-    const titleEl = document.getElementById('sales-title');
-    const countEl = document.getElementById('sales-count');
-    if (titleEl) titleEl.textContent = isSales ? 'Todas as vendas' : 'Todos os orçamentos';
-    if (countEl) countEl.textContent = isSales
-      ? (state.sales.length === 1 ? '1 venda' : state.sales.length + ' vendas')
-      : (state.quotes.list.length === 1 ? '1 orçamento' : state.quotes.list.length + ' orçamentos');
-
-    const emptyEl   = document.getElementById('sales-empty');
-    const qEmptyEl  = document.getElementById('quotes-empty');
-    const tableEl   = document.getElementById('sales-table-wrap');
-    const qTableEl  = document.getElementById('quotes-table-wrap');
-    const loadingEl = document.getElementById('sales-loading');
-
-    if (emptyEl)   emptyEl.hidden   = !isSales || state.sales.length > 0;
-    if (qEmptyEl)  qEmptyEl.hidden  = isSales  || state.quotes.list.length > 0;
-    if (tableEl)   tableEl.hidden   = !isSales || state.sales.length === 0;
-    if (qTableEl)  qTableEl.hidden  = isSales  || state.quotes.list.length === 0;
-    if (loadingEl) loadingEl.hidden = true;
-
-    const search = document.getElementById('search-input');
-    if (search) search.placeholder = isSales ? 'Buscar vendas...' : 'Buscar orçamentos...';
-
-    const newSaleBtn  = document.getElementById('new-sale-btn');
-    const newQuoteBtn = document.getElementById('new-quote-btn');
-    const apprBtn     = document.getElementById('approvals-btn');
-
-    if (newSaleBtn)  newSaleBtn.hidden  = !isSales;
-    if (newQuoteBtn) newQuoteBtn.hidden = isSales;
-    if (apprBtn)     apprBtn.hidden     = !isSales || !state.perms.approve;
-
-    if (isSales) DH.list.renderSalesTable();
-    else         renderQuotesTable();
-  }
-
-  /* =========================================================
      INIT
      ========================================================= */
   function setup() {
-    setupTabs();
-
     const newQuoteBtn   = document.getElementById('new-quote-btn');
     const emptyQuoteBtn = document.getElementById('empty-new-quote-btn');
     if (newQuoteBtn)   newQuoteBtn.addEventListener('click', openNewQuote);
@@ -638,9 +586,9 @@
     if (search) {
       search.addEventListener('input', () => {
         const v = search.value.trim();
-        if (state.quotes.tab === 'sales') {
+        if (state.quotes && state.quotes.tab === 'sales') {
           state.search = v.toLowerCase();
-          DH.list.applyFilter();
+          if(DH.list) DH.list.applyFilter();
         } else {
           state.quotes.search = v;
           applyQuoteFilter();
@@ -657,7 +605,6 @@
     saveQuote,
     convertQuoteToSale,
     markQuoteConverted,
-    switchTab,
     renderQuotesTable,
     applyQuoteFilter,
     fmtQuoteNumber,

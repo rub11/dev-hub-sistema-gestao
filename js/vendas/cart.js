@@ -1,9 +1,6 @@
 /* =========================================================
    DEV HUB · Vendas · cart.js
    Carrinho com avisos de estoque + valor pago + evento de recalc.
-   ---------------------------------------------------------
-   [NOVO] Dispara DH.payments.recalc() a cada mudança pra
-   atualizar o resumo de pagamentos múltiplos.
    ========================================================= */
 (function () {
   'use strict';
@@ -179,10 +176,10 @@
     const depositEl = document.getElementById('sale-deposit');
     let deposit = depositEl ? utils.toNumber(depositEl.value, 0) : 0;
     if (!Number.isFinite(deposit) || deposit < 0) deposit = 0;
-    if (deposit > total) {
-      deposit = total;
-      if (depositEl) depositEl.value = String(utils.round2(deposit));
-    }
+    
+    // Removemos o bloqueio que forçava o valor ser menor ou igual ao total.
+    // Agora o usuário pode digitar 20,00 em uma venda de 15,99.
+    
     const balance = Math.max(0, utils.round2(total - deposit));
 
     const totalSubEl = el('totalSub');
@@ -190,15 +187,29 @@
     if (totalSubEl) totalSubEl.textContent = utils.formatMoney(subtotal);
     if (totalTotalEl) totalTotalEl.textContent = utils.formatMoney(total);
 
-    /* Saldo a receber */
+    /* Saldo a receber / Troco */
     const balanceRow = document.getElementById('totals-balance-row');
     const balanceEl  = document.getElementById('total-balance');
     if (balanceRow && balanceEl) {
+      const balanceLabel = balanceRow.querySelector('.totals__label');
+      
       if (deposit > 0) {
         balanceRow.hidden = false;
-        balanceEl.textContent = utils.formatMoney(balance);
+        
+        if (deposit > total) {
+          // Se o valor pago for maior que o total, é TROCO
+          if (balanceLabel) balanceLabel.textContent = 'Troco';
+          balanceEl.textContent = utils.formatMoney(deposit - total);
+          balanceEl.style.color = 'var(--success)'; // Verde
+        } else {
+          // Se for menor ou igual, é Saldo a Receber
+          if (balanceLabel) balanceLabel.textContent = 'Saldo a receber';
+          balanceEl.textContent = utils.formatMoney(balance);
+          balanceEl.style.color = 'var(--text)'; // Cor normal
+        }
       } else {
         balanceRow.hidden = true;
+        if (balanceLabel) balanceLabel.textContent = 'Saldo a receber';
       }
     }
 

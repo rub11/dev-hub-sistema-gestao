@@ -96,7 +96,7 @@
            ===================================================== -->
       <div id="view-list">
 
-        <div class="page-head page-head--with-action">
+        <div class="page-head--with-action">
           <div>
             <p class="page-head__eyebrow">
               <span id="greeting-name">Olá...</span>
@@ -118,33 +118,51 @@
 
         <section class="panel" aria-labelledby="sales-title">
           
-          <!-- TOOLBAR: Título, Busca e Filtros -->
+          <!-- TOOLBAR COM FILTROS LADO A LADO -->
           <div class="panel__head toolbar">
             <div class="toolbar__info">
               <h2 class="panel__title" id="sales-title">Lista de vendas</h2>
               <p class="panel__sub" id="sales-count">Carregando…</p>
             </div>
             
-            <div class="toolbar__actions">
-              <div class="search-box">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                <input type="text" id="search-input" placeholder="Buscar venda..." autocomplete="off" />
-              </div>
-              
-              <select id="filter-status" class="vf-select">
-                <option value="todos">Todos os status</option>
-                <option value="ativas">Ativas</option>
-                <option value="concluidas">Concluídas</option>
-                <option value="rejeitadas">Rejeitadas</option>
-              </select>
-              
-              <select id="filter-periodo" class="vf-select">
-                <option value="todos">Todo período</option>
-                <option value="hoje">Hoje</option>
-                <option value="7dias">Últimos 7 dias</option>
-                <option value="30dias">Últimos 30 dias</option>
-              </select>
-            </div>
+ 
+<div class="toolbar__actions">
+  <!-- Busca -->
+  <div class="search-box">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="text" id="search-input" placeholder="Nome, CPF ou Nº..." autocomplete="off" />
+  </div>
+  
+  <!-- Status -->
+  <select id="filter-status" class="vf-select">
+    <option value="todos">Todos os status</option>
+    <option value="ativas">Ativas</option>
+    <option value="concluidas">Concluídas</option>
+    <option value="pendentes">Crédito Pendente</option>
+    <option value="rejeitadas">Rejeitadas</option>
+  </select>
+
+  <!-- Forma de Pagamento -->
+  <select id="filter-pagamento" class="vf-select">
+    <option value="todos">Pagamento</option>
+    <option value="cash">Dinheiro</option>
+    <option value="pix">Pix</option>
+    <option value="credit_card">Cartão Crédito</option>
+    <option value="debit_card">Cartão Débito</option>
+    <option value="boleto">Boleto</option>
+  </select>
+
+  <!-- Vendedor / Criado por -->
+  <select id="filter-vendedor" class="vf-select">
+    <option value="todos">Vendedor</option>
+    <!-- Preenchido via JS com base nas vendas -->
+  </select>
+  
+  <!-- Datas -->
+  <input type="date" id="filter-data-inicio" class="vf-input-date" title="Data Inicial">
+  <input type="date" id="filter-data-fim" class="vf-input-date" title="Data Final">
+</div>
+
           </div>
 
           <div id="sales-loading" class="state-block">
@@ -191,8 +209,8 @@
            VIEW: FORMULÁRIO
            ===================================================== -->
       <div id="view-form" hidden>
-        <div class="page-head page-head--with-back">
-          <button type="button" class="btn btn--ghost btn--back" id="back-to-list">
+        <div class="page-head--with-back">
+          <button type="button" class="btn btn--back" id="back-to-list">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
                  style="width:16px;height:16px"><path d="m15 18-6-6 6-6" /></svg>
@@ -615,6 +633,10 @@
   </div>
 
   <!-- ================= MODAL: DETALHE / AUDITORIA ================= -->
+ 
+
+
+  <!-- ================= MODAL: DETALHE / AUDITORIA ================= -->
   <div class="modal" id="detail-modal" hidden>
     <div class="modal__backdrop" data-close-modal></div>
 
@@ -637,29 +659,21 @@
         </div>
       </div>
 
-      <footer class="modal__foot modal__foot--split">
-        <button type="button" class="btn btn--ghost" id="detail-audit-btn">
+      <!-- Rodapé limpo: Apenas o botão de Histórico -->
+      <footer class="modal__foot">
+        <button type="button" class="btn btn--ghost" id="detail-audit-btn" style="margin-right: auto;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
                style="width:16px;height:16px">
             <path d="M3 3v16a2 2 0 0 0 2 2h16" />
             <path d="m7 15 3.5-4 3 2.5L20 7" />
           </svg>
-          <span>Histórico</span>
+          <span>Ver Histórico da Venda</span>
         </button>
-
-        <div class="modal__foot-actions">
-          <button type="button" class="btn btn--ghost" data-close-modal>Fechar</button>
-          <button type="button" class="btn btn--danger" id="detail-delete-btn">
-            Excluir venda
-          </button>
-          <button type="button" class="btn btn--primary" id="detail-edit-btn">
-            <span class="btn__label">Corrigir venda</span>
-          </button>
-        </div>
       </footer>
     </div>
   </div>
+
 
   <!-- ================= MODAL: HISTÓRICO ================= -->
   <div class="modal" id="audit-modal" hidden>
@@ -770,21 +784,19 @@
   <script src="js/vendas/errors.js"></script>
   <script src="js/vendas/session.js"></script>
   <script src="js/vendas/list.js"></script>
+  <script src="js/vendas/modal-detail.js"></script>
   <script src="js/vendas/product-search.js"></script>
   <script src="js/vendas/product-picker.js"></script>
   <script src="js/vendas/stepper.js"></script>
   <script src="js/vendas/cart.js"></script>
   <script src="js/vendas/modal-password.js"></script>
   <script src="js/vendas/customer-modal.js"></script>
-  <script src="js/vendas/modal-detail.js"></script>
   <script src="js/vendas/modal-audit.js"></script>
   <script src="js/vendas/modal-approvals.js"></script>
-  
   <script src="js/vendas/installments.js"></script>
   <script src="js/vendas/payments.js"></script>
   <script src="js/vendas/form.js"></script>
   <script src="js/vendas/draft.js"></script>
-
   <script src="js/vendas/main.js"></script>
 
   <script src="js/scanner-modal.js"></script>
@@ -794,7 +806,7 @@
   <script>
     document.addEventListener('DOMContentLoaded', function() {
       
-      // === 1. CORREÇÃO DO NOME DO USUÁRIO ("Olá, Olá") ===
+      // === 1. CORREÇÃO DO NOME DO USUÁRIO ===
       try {
         const rawUser = sessionStorage.getItem('devhub_user');
         if (rawUser) {
@@ -816,64 +828,7 @@
         console.warn('DEV HUB: Falha ao carregar dados do usuário local.', e);
       }
 
-      // === 2. FILTROS (Status e Período) ===
-      const filterStatus = document.getElementById('filter-status');
-      const filterPeriodo = document.getElementById('filter-periodo');
-      const tbody = document.getElementById('sales-body');
-
-      function applyFilters() {
-        if (!tbody) return;
-        const rows = tbody.querySelectorAll('tr');
-        const statusValue = filterStatus ? filterStatus.value : 'todos';
-        const periodoValue = filterPeriodo ? filterPeriodo.value : 'todos';
-        const today = new Date();
-        today.setHours(0,0,0,0);
-
-        rows.forEach(row => {
-          let show = true;
-          
-          // Filtro Status
-          if (statusValue !== 'todos') {
-            const badge = row.querySelector('.badge');
-            const text = badge ? badge.textContent.toLowerCase() : '';
-            if (statusValue === 'concluidas' && !text.includes('conclu')) show = false;
-            if (statusValue === 'rejeitadas' && !text.includes('rejei')) show = false;
-            if (statusValue === 'ativas' && (text.includes('conclu') || text.includes('rejei'))) show = false;
-          }
-
-          // Filtro Período
-          if (periodoValue !== 'todos' && show) {
-            const dataCell = row.children[2];
-            if (dataCell) {
-              const dateText = dataCell.textContent.split(',')[0].trim(); // "DD/MM/YYYY"
-              const parts = dateText.split('/');
-              if (parts.length === 3) {
-                const rowDate = new Date(parts[2], parts[1]-1, parts[0]);
-                rowDate.setHours(0,0,0,0);
-                const diffTime = Math.abs(today - rowDate);
-                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-                if (periodoValue === 'hoje' && diffDays !== 0) show = false;
-                if (periodoValue === '7dias' && diffDays > 7) show = false;
-                if (periodoValue === '30dias' && diffDays > 30) show = false;
-              }
-            }
-          }
-
-          row.style.display = show ? '' : 'none';
-        });
-      }
-
-      if (filterStatus) filterStatus.addEventListener('change', applyFilters);
-      if (filterPeriodo) filterPeriodo.addEventListener('change', applyFilters);
-
-      // Monitora quando o list.js renderizar as linhas para aplicar filtros iniciais
-      if (tbody) {
-        const observer = new MutationObserver(() => applyFilters());
-        observer.observe(tbody, { childList: true });
-      }
-
-      // === 3. LÓGICA DO MODO ORÇAMENTO ===
+      // === 2. LÓGICA DO MODO ORÇAMENTO ===
       const urlParams = new URLSearchParams(window.location.search);
       const isQuoteMode = urlParams.get('tipo') === 'orcamento';
 
@@ -892,7 +847,7 @@
         window.MODO_ORCAMENTO = true;
       }
 
-      // === 4. BOTÕES VOLTAR E CANCELAR ===
+      // === 3. BOTÕES VOLTAR E CANCELAR ===
       const backBtn = document.getElementById('back-to-list');
       const cancelBtn = document.getElementById('cancel-sale');
       const viewList = document.getElementById('view-list');
@@ -914,7 +869,7 @@
     });
   </script>
 
-  <!-- SCRIPT DO CUSTOMER PICKER (MODAL DE BUSCA) -->
+  <!-- SCRIPT DO CUSTOMER PICKER -->
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const originalSelect = document.getElementById('sale-customer');
@@ -1009,6 +964,25 @@
         }
       });
       observer.observe(originalSelect, { childList: true, subtree: true });
+
+            if (isQuoteMode) {
+        // ... (código anterior que muda o título e esconde pagamentos)
+        window.MODO_ORCAMENTO = true;
+
+        // --- ADICIONE ISSO AQUI ---
+        const viewList = document.getElementById('view-list');
+        const viewForm = document.getElementById('view-form');
+        
+        // Esconde a lista e mostra o formulário na hora
+        if (viewList) viewList.hidden = true;
+        if (viewForm) viewForm.hidden = false;
+
+        // Muda o texto do botão de voltar para ir para Orçamentos
+        const backBtn = document.getElementById('back-to-list');
+        if (backBtn) {
+          backBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="m15 18-6-6 6-6" /></svg><span>Voltar para Orçamentos</span>';
+        }
+      }
     });
   </script>
 </body>

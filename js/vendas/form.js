@@ -66,7 +66,7 @@
         state.noStock = formEls.noStock.checked;
         DH.cart.render();
         DH.cart.recalc();
-        if (DH.productSearch.onToggleNoStock) DH.productSearch.onToggleNoStock();
+        if (DH.productSearch && DH.productSearch.onToggleNoStock) DH.productSearch.onToggleNoStock();
         if (DH.draft && DH.draft.saveDebounced) DH.draft.saveDebounced();
       });
     }
@@ -92,7 +92,9 @@
 
     setTimeout(() => {
       const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('novo') === 'orcamento') {
+      const isQuoteMode = urlParams.get('tipo') === 'orcamento' || urlParams.get('novo') === 'orcamento';
+      
+      if (isQuoteMode) {
         openNewQuote();
       } else if (urlParams.get('editar_orcamento')) {
         openEditQuote(urlParams.get('editar_orcamento'));
@@ -138,14 +140,11 @@
       });
 
       state.paymentMethods = uniqueMethods;
-      console.log('[DEV HUB] payment methods:', state.paymentMethods.length,
-                  data && data.length > 0 ? '(banco)' : '(fallback)');
     } catch (e) {
       console.warn('[DEV HUB] loadPaymentMethods falhou, usando fallback:', e);
       state.paymentMethods = FALLBACK;
     }
 
-    // Popula o select de forma de sinal
     if (formEls.depositMethod) {
       formEls.depositMethod.innerHTML = '<option value="">Selecione...</option>';
       state.paymentMethods.forEach(m => {
@@ -156,7 +155,6 @@
       });
     }
 
-    // 🔥 A MÁGICA ACONTECE AQUI: Avisa o payments.js para redesenhar o select com os métodos novos 🔥
     if (DH.payments && typeof DH.payments.render === 'function') {
       DH.payments.render();
     }
@@ -172,11 +170,18 @@
     if (state.submitting) return;
 
     const isQuote = state.formMode === 'quote' || state.formMode === 'quote_edit';
+    
+    const depositVal = formEls.deposit ? utils.toNumber(formEls.deposit.value, 0) : 0;
+    const totalVal = DH.payments ? DH.payments.getTotal() : 0;
+    const depositCoversTotal = depositVal >= totalVal && totalVal > 0;
+
     const hasPayment = isQuote ? true : (DH.payments ? DH.payments.hasPayment() : true);
     const hasItems   = Array.isArray(state.cart) && state.cart.length > 0;
 
-    formEls.submitBtn.disabled = !(hasPayment && hasItems);
-    formEls.submitBtn.classList.toggle('is-disabled', !(hasPayment && hasItems));
+    const isReady = hasItems && (hasPayment || depositCoversTotal);
+
+    formEls.submitBtn.disabled = !isReady;
+    formEls.submitBtn.classList.toggle('is-disabled', !isReady);
   }
 
   function showView(name) {
@@ -342,7 +347,7 @@
   }
 
   /* =========================================================
-     EDITAR VENDA
+     EDITAR VENDA / CORRIGIR
      ========================================================= */
   async function openEditSale(sale) {
     if (!state.perms.edit) {
@@ -410,9 +415,6 @@
     refreshSubmitEnabled();
   }
 
-  /* =========================================================
-     CORRIGIR
-     ========================================================= */
   async function openCorrectSale(sale) {
     if (!state.perms.correct) {
       DH.toast('Apenas supervisores podem corrigir vendas.', 'error');
@@ -562,7 +564,7 @@
     showView('list');
 
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('novo') === 'orcamento' || urlParams.get('editar_orcamento')) {
+    if (urlParams.get('novo') === 'orcamento' || urlParams.get('tipo') === 'orcamento' || urlParams.get('editar_orcamento')) {
        window.location.href = 'orcamentos.html';
     }
   }
@@ -587,8 +589,6 @@
     if (customersRes.error) {
       console.error('[DEV HUB] ERRO AO BUSCAR CLIENTES:', customersRes.error);
       DH.toast('Erro ao carregar clientes: ' + customersRes.error.message, 'error');
-    } else {
-      console.log('[DEV HUB] Clientes carregados:', customersRes.data?.length || 0);
     }
 
     if (productsRes.error) {
@@ -643,9 +643,13 @@
     const warnEl = document.getElementById('payment-warn');
 
     if (mode !== 'quote' && mode !== 'quote_edit') {
-      if (!DH.payments.hasPayment()) {
+      const depositVal = formEls.deposit ? utils.toNumber(formEls.deposit.value, 0) : 0;
+      const totalVal = DH.payments ? DH.payments.getTotal() : 0;
+      const depositCoversTotal = depositVal >= totalVal && totalVal > 0;
+
+      if (!DH.payments.hasPayment() && !depositCoversTotal) {
         if (warnEl) warnEl.hidden = false;
-        DH.cart.showFeedback('Aloque o valor total entre as formas de pagamento.');
+        DH.cart.showFeedback('Aloque o valor total entre as formas de pagamento ou preencha o Valor Pago.');
         return;
       }
       if (warnEl) warnEl.hidden = true;
@@ -806,7 +810,10 @@
       if (noStockField) noStockField.hidden = false;
 
       await DH.list.loadSales();
-      if (DH.quotes) { await DH.quotes.loadQuotes(); DH.quotes.switchTab('sales'); }
+      
+      // AQUI ESTAVA O ERRO: Removemos a chamada de switchTab
+      if (DH.quotes) { await DH.quotes.loadQuotes(); }
+      
       if (state.perms.approve && DH.modalApprovals) {
         try { await DH.modalApprovals.refreshCount(); } catch (e) {}
       }
@@ -910,12 +917,66 @@
     }
   }
 
+  // =========================================================
+  // SALVAR ORÇAMENTO
+  // =========================================================
   async function submitQuote(payload) {
     setSubmitting(true);
     try {
       const isEdit = !!state.editingQuoteId;
-      
-      const result = await DH.quotes.saveQuote(payload);
+      const validInput = document.getElementById('sale-valid-until');
+      const validUntil = validInput ? validInput.value || null : null;
+
+      let result;
+      if (isEdit) {
+        const { data, error } = await window.db
+          .from('quotes')
+          .update({
+            customer_id:      payload.customer_id,
+            subtotal:         payload.subtotal,
+            discount:         payload.discount,
+            total:            payload.total,
+            payment_method:   payload.payment_method,
+            notes:            payload.notes,
+            valid_until:      validUntil,
+            deposit_amount:   payload.deposit_amount || 0
+          })
+          .eq('id', state.editingQuoteId)
+          .select()
+          .single();
+
+        if (error) throw error;
+        result = data;
+
+        await window.db.from('quote_items').delete().eq('quote_id', state.editingQuoteId);
+        if (payload.items && payload.items.length > 0) {
+          const items = payload.items.map(it => ({
+            quote_id:      state.editingQuoteId,
+            product_id:    it.product_id,
+            product_name:  it.product_name,
+            quantity:      it.quantity,
+            unit_price:    it.unit_price,
+            subtotal:      it.subtotal
+          }));
+          const { error: itemsErr } = await window.db.from('quote_items').insert(items);
+          if (itemsErr) throw itemsErr;
+        }
+      } else {
+        const { data, error } = await window.db.rpc('create_quote', {
+          p_customer_id:    payload.customer_id,
+          p_subtotal:       payload.subtotal,
+          p_discount:       payload.discount,
+          p_total:          payload.total,
+          p_payment_method: payload.payment_method,
+          p_notes:          payload.notes,
+          p_valid_until:    validUntil,
+          p_items:          payload.items,
+          p_deposit_amount: payload.deposit_amount || 0
+        });
+        if (error) throw error;
+        result = Array.isArray(data) ? data[0] : data;
+      }
+
       const num = result && result.quote_number;
 
       DH.cart.reset();

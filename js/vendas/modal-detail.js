@@ -1,274 +1,272 @@
+/* =========================================================
+   DEV HUB · Vendas · modal-detail.js
+   Exibe os detalhes, aprovação via PIN e histórico.
+   ========================================================= */
 (function () {
   'use strict';
   const DH = window.DH;
-  const { state, utils } = DH;
-  const els = {};
+  const { utils } = DH;
+
+  let currentSale = null;
 
   function setup() {
-    els.modal  = document.getElementById('detail-modal');
-    els.title  = document.getElementById('detail-title');
-    els.status = document.getElementById('detail-status');
-    els.body   = document.getElementById('detail-body');
-    els.editBtn  = document.getElementById('detail-edit-btn');
-    els.delBtn   = document.getElementById('detail-delete-btn');
-    els.auditBtn = document.getElementById('detail-audit-btn');
-    if (!els.modal) return;
+    const modal = document.getElementById('detail-modal');
+    if (!modal) return;
 
-    els.modal.querySelectorAll('[data-close-modal]').forEach(el => {
+    // Fechar modal
+    modal.querySelectorAll('[data-close-modal]').forEach(el => {
       el.addEventListener('click', close);
     });
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && !els.modal.hidden) close();
-    });
 
-    els.editBtn.addEventListener('click', () => {
-      if (!state.perms.correct) {
-        DH.toast('Apenas supervisores podem corrigir vendas.', 'error');
-        return;
-      }
-      const sale = els.modal.__sale; if (!sale) return;
-
-      const jaCorrigida = sale.status === 'corrected' ||
-                          sale.status === 'replaced' ||
-                          !!sale.corrected_at;
-      if (jaCorrigida) {
-        DH.toast('Esta venda já foi corrigida.', 'info');
-        return;
-      }
-
-      close();
-      DH.form.openCorrectSale(sale);
-    });
-
-    els.delBtn.addEventListener('click', () => {
-      if (!state.isPlatformAdmin) {
-        DH.toast('Apenas o administrador da plataforma pode excluir vendas.', 'error');
-        return;
-      }
-      const sale = els.modal.__sale; if (!sale) return;
-      close();
-      DH.modalPassword.request(
-        'Excluir a venda ' + utils.formatSaleNumber(sale) +
-        '? A ação devolve o estoque e fica registrada no histórico com seu nome e horário.',
-        pwd => executeDelete(sale, pwd)
-      );
-    });
-
-    els.auditBtn.addEventListener('click', () => {
-      const sale = els.modal.__sale; if (!sale) return;
-      DH.modalAudit.open(sale);
-    });
-  }
-
-  async function open(sale) {
-    if (!els.modal) return;
-    els.modal.__sale = sale;
-    els.title.textContent = utils.formatSaleNumber(sale);
-    els.status.innerHTML = '';
-    els.status.appendChild(buildStatusBadge(sale.status));
-
-    if (els.delBtn) els.delBtn.hidden = !state.isPlatformAdmin;
-
-    if (els.editBtn) {
-      const jaCorrigida = sale.status === 'corrected' ||
-                          sale.status === 'replaced' ||
-                          !!sale.corrected_at;
-      const podeCorrigir = (state.perms.correct || state.isPlatformAdmin) && !jaCorrigida;
-      els.editBtn.hidden = !podeCorrigir;
-
-      const label = els.editBtn.querySelector('.btn__label');
-      if (label) label.textContent = 'Corrigir venda';
+    // Botão de Histórico
+    const auditBtn = document.getElementById('detail-audit-btn');
+    if (auditBtn && !auditBtn.__bound) {
+      auditBtn.addEventListener('click', () => {
+        if (!currentSale) return;
+        close();
+        if (DH.modalAudit && DH.modalAudit.open) {
+          DH.modalAudit.open(currentSale.id);
+        } else {
+          if (DH.toast) DH.toast('Módulo de histórico não carregado.', 'error');
+        }
+      });
+      auditBtn.__bound = true;
     }
 
-    els.body.innerHTML =
-      '<div class="state-block"><span class="spinner" aria-hidden="true"></span>' +
-      '<p>Carregando detalhes...</p></div>';
-    els.modal.hidden = false;
+    // Botão de Aprovar Venda (Injetado dinamicamente)
+    const foot = modal.querySelector('.modal__foot');
+    if (foot && !document.getElementById('detail-approve-btn')) {
+      const approveBtn = document.createElement('button');
+      approveBtn.type = 'button';
+      approveBtn.className = 'btn btn--primary';
+      approveBtn.id = 'detail-approve-btn';
+      approveBtn.innerHTML = '<span>✓ Aprovar Venda</span>';
+      approveBtn.style.marginRight = 'auto';
+      approveBtn.style.background = 'var(--success)';
+      approveBtn.style.color = '#fff';
+      approveBtn.style.border = '0';
+      approveBtn.hidden = true;
+      
+      const closeBtn = foot.querySelector('[data-close-modal]');
+      if (closeBtn) {
+        foot.insertBefore(approveBtn, closeBtn);
+      } else {
+        foot.appendChild(approveBtn);
+      }
+
+      approveBtn.addEventListener('click', () => {
+        if (!currentSale) return;
+        openPinModal(currentSale.id);
+      });
+    }
+  }
+
+  function open(sale) {
+    currentSale = sale;
+    
+    const modal = document.getElementById('detail-modal');
+    const titleEl = document.getElementById('detail-title');
+    const statusEl = document.getElementById('detail-status');
+    const bodyEl = document.getElementById('detail-body');
+    const approveBtn = document.getElementById('detail-approve-btn');
+    
+    if (!modal || !bodyEl) return;
+
+    titleEl.textContent = `Venda ${utils.formatSaleNumber(sale)}`;
+    const st = utils.statusInfo(sale.status);
+    statusEl.innerHTML = `<span class="badge ${st.modifier}">${st.label}</span>`;
+
+    // Mostra o botão de aprovar APENAS se a venda estiver pendente
+    if (approveBtn) {
+      approveBtn.hidden = (sale.status !== 'pending_approval');
+    }
+
+    bodyEl.innerHTML = `<div class="state-block"><span class="spinner"></span><p>Carregando detalhes...</p></div>`;
+    modal.hidden = false;
     document.body.style.overflow = 'hidden';
 
-    const items = await DH.form.fetchSaleItems(sale.id);
-    render(sale, items || []);
+    loadDetails(sale.id);
   }
 
   function close() {
-    if (!els.modal) return;
-    els.modal.hidden = true;
+    const modal = document.getElementById('detail-modal');
+    if (modal) modal.hidden = true;
     document.body.style.overflow = '';
-    els.modal.__sale = null;
   }
 
-  function buildStatusBadge(status) {
-    const info = utils.statusInfo(status);
-    const badge = document.createElement('span');
-    badge.className = 'badge ' + info.modifier;
-    badge.textContent = info.label;
-    return badge;
-  }
-
-  function buildDetailItem(label, value) {
-    const wrap = document.createElement('div');
-    wrap.className = 'detail-grid__item';
-    const l = document.createElement('span');
-    l.className = 'detail-grid__label'; l.textContent = label;
-    const v = document.createElement('span');
-    v.className = 'detail-grid__value'; v.textContent = value;
-    wrap.appendChild(l); wrap.appendChild(v);
-    return wrap;
-  }
-
-  function buildTotalRow(label, value, isGrand) {
-    const row = document.createElement('div');
-    row.className = 'detail-totals__row' + (isGrand ? ' detail-totals__row--grand' : '');
-    const l = document.createElement('span'); l.textContent = label;
-    const v = document.createElement('span'); v.textContent = value;
-    row.appendChild(l); row.appendChild(v);
-    return row;
-  }
-
-  function createCell(text, className) {
-    const cell = document.createElement('td');
-    cell.textContent = text;
-    if (className) cell.className = className;
-    return cell;
-  }
-
-  function render(sale, items) {
-    if (!els.body) return;
-    const frag = document.createDocumentFragment();
-
-    const s1 = document.createElement('section');
-    s1.className = 'detail-section';
-    s1.innerHTML = '<h3 class="detail-section__title">Informações gerais</h3>';
-    const grid = document.createElement('div');
-    grid.className = 'detail-grid';
-    grid.appendChild(buildDetailItem('Cliente', utils.customerNameOf(sale)));
-    grid.appendChild(buildDetailItem('Data', utils.formatDateTime(sale.created_at)));
-    grid.appendChild(buildDetailItem('Forma de pagamento', utils.paymentLabel(sale.payment_method)));
-    grid.appendChild(buildDetailItem('Status', utils.statusInfo(sale.status).label));
-    grid.appendChild(buildDetailItem('Criada por', sale.created_by_name || '—'));
-
-    if (sale.updated_by_name || sale.updated_at) {
-      grid.appendChild(buildDetailItem(
-        'Última alteração',
-        (sale.updated_by_name || '—') + ' · ' + utils.formatDateTime(sale.updated_at)
-      ));
-    }
-    if (sale.corrected_at) {
-      grid.appendChild(buildDetailItem('Corrigida em', utils.formatDateTime(sale.corrected_at)));
-      if (sale.corrected_by_name) {
-        grid.appendChild(buildDetailItem('Corrigida por', sale.corrected_by_name));
-      }
-    }
-    if (sale.requires_approval || sale.status === 'pending_approval') {
-      grid.appendChild(buildDetailItem('Requer aprovação', 'Sim'));
-    }
-    if (sale.approved_at) {
-      grid.appendChild(buildDetailItem('Aprovada em', utils.formatDateTime(sale.approved_at)));
-      if (sale.approved_by_name) {
-        grid.appendChild(buildDetailItem('Aprovada por', sale.approved_by_name));
-      }
-    }
-    if (sale.rejection_reason) {
-      grid.appendChild(buildDetailItem('Motivo da rejeição', sale.rejection_reason));
-    }
-    s1.appendChild(grid);
-    frag.appendChild(s1);
-
-    /* Produtos */
-    const s2 = document.createElement('section');
-    s2.className = 'detail-section';
-    s2.innerHTML = '<h3 class="detail-section__title">Produtos</h3>';
-    if (!items || items.length === 0) {
-      const p = document.createElement('p');
-      p.className = 'cell--muted'; p.textContent = 'Nenhum item.';
-      s2.appendChild(p);
-    } else {
-      const table = document.createElement('table');
-      table.className = 'detail-items-table';
-      table.innerHTML =
-        '<thead><tr><th>Produto</th><th class="cell--num">Qtd</th>' +
-        '<th class="cell--num">Preço unit.</th><th class="cell--num">Subtotal</th></tr></thead>';
-      const tb = document.createElement('tbody');
-      items.forEach(it => {
-        const tr = document.createElement('tr');
-        tr.appendChild(createCell(it.product_name || '—'));
-        tr.appendChild(createCell(String(utils.toInteger(it.quantity, 0)), 'cell--num'));
-        tr.appendChild(createCell(utils.formatMoney(it.unit_price), 'cell--num'));
-        tr.appendChild(createCell(utils.formatMoney(it.subtotal), 'cell--num'));
-        tb.appendChild(tr);
-      });
-      table.appendChild(tb);
-      s2.appendChild(table);
-    }
-    frag.appendChild(s2);
-
-    /* Totais + pagamento */
-    const s3 = document.createElement('section');
-    s3.className = 'detail-section';
-    s3.innerHTML = '<h3 class="detail-section__title">Totais e pagamento</h3>';
-    const totals = document.createElement('div');
-    totals.className = 'detail-totals';
-    totals.appendChild(buildTotalRow('Subtotal', utils.formatMoney(sale.subtotal)));
-    totals.appendChild(buildTotalRow('Desconto', '- ' + utils.formatMoney(sale.discount)));
-    totals.appendChild(buildTotalRow('Total', utils.formatMoney(sale.total), true));
-
-    const deposit = utils.toNumber(sale.deposit_amount, 0);
-    const saldo   = Math.max(0, utils.toNumber(sale.total, 0) - deposit);
-
-    if (deposit > 0) {
-      totals.appendChild(buildTotalRow('Valor pago', utils.formatMoney(deposit)));
-      totals.appendChild(buildTotalRow(
-        saldo > 0 ? 'Saldo a receber' : 'Quitado',
-        utils.formatMoney(saldo),
-        true
-      ));
-    } else {
-      totals.appendChild(buildTotalRow('Valor pago', utils.formatMoney(0)));
-      totals.appendChild(buildTotalRow('Saldo a receber', utils.formatMoney(sale.total), true));
-    }
-
-    /* ⬇️ Parcelamento */
-    if (sale.installment_count && sale.installment_count > 1) {
-      totals.appendChild(buildTotalRow(
-        'Parcelamento',
-        sale.installment_count + 'x de ' + utils.formatMoney(sale.installment_value)
-      ));
-    }
-
-    s3.appendChild(totals);
-    frag.appendChild(s3);
-
-    if (sale.notes && String(sale.notes).trim() !== '') {
-      const s4 = document.createElement('section');
-      s4.className = 'detail-section';
-      s4.innerHTML = '<h3 class="detail-section__title">Observações</h3>';
-      const p = document.createElement('p');
-      p.className = 'detail-grid__value'; p.textContent = sale.notes;
-      s4.appendChild(p);
-      frag.appendChild(s4);
-    }
-
-    els.body.innerHTML = '';
-    els.body.appendChild(frag);
-  }
-
-  async function executeDelete(sale, password) {
-    if (!state.isPlatformAdmin) {
-      DH.toast('Apenas o administrador da plataforma pode excluir vendas.', 'error');
-      return;
-    }
+  async function loadDetails(saleId) {
+    const bodyEl = document.getElementById('detail-body');
     try {
-      const { error } = await window.db.rpc('delete_sale', {
-        p_sale_id: sale.id, p_password: password
-      });
+      const { data: items, error } = await window.db
+        .from('sale_items').select('*').eq('sale_id', saleId).order('created_at');
       if (error) throw error;
-      DH.toast('Venda excluída com sucesso.', 'success');
-      state.formDataLoaded = false;
-      await DH.list.loadSales();
-    } catch (error) {
-      console.error('[DEV HUB] Falha ao excluir venda:', error);
-      DH.toast(DH.mapSaleError(error), 'error');
+
+      const sale = currentSale;
+      const customerCpf = sale.customers?.cpf_cnpj || 'Não informado';
+      const formaPagamento = utils.paymentLabel(sale.payment_method);
+      
+      const itemsHtml = (items || []).map(it => `
+        <tr>
+          <td>${it.product_name}</td>
+          <td class="cell--num">${it.quantity}</td>
+          <td class="cell--num">${utils.formatMoney(it.unit_price)}</td>
+          <td class="cell--num">${utils.formatMoney(it.subtotal)}</td>
+        </tr>
+      `).join('');
+
+      const deposit = utils.toNumber(sale.deposit_amount, 0);
+      const total = utils.toNumber(sale.total, 0);
+      const saldo = Math.max(0, total - deposit);
+
+      bodyEl.innerHTML = `
+        <div class="detail-section">
+          <h4 class="detail-section__title">Informações da Venda</h4>
+          <div class="detail-grid">
+            <div class="detail-grid__item">
+              <span class="detail-grid__label">Cliente</span>
+              <span class="detail-grid__value">${utils.customerNameOf(sale)}</span>
+            </div>
+            <div class="detail-grid__item">
+              <span class="detail-grid__label">CPF / CNPJ</span>
+              <span class="detail-grid__value">${customerCpf}</span>
+            </div>
+            <div class="detail-grid__item">
+              <span class="detail-grid__label">Data da Venda</span>
+              <span class="detail-grid__value">${utils.formatDateTime(sale.created_at)}</span>
+            </div>
+            <div class="detail-grid__item">
+              <span class="detail-grid__label">Forma de Pagamento</span>
+              <span class="detail-grid__value">${formaPagamento}</span>
+            </div>
+            <div class="detail-grid__item">
+              <span class="detail-grid__label">Vendedor / Criado por</span>
+              <span class="detail-grid__value">${sale.created_by_name || 'Sistema'}</span>
+            </div>
+            <div class="detail-grid__item">
+              <span class="detail-grid__label">Aprovado / Autorizado por</span>
+              <span class="detail-grid__value">${sale.approved_by_name || '—'}</span>
+            </div>
+          </div>
+        </div>
+
+        ${sale.notes ? `
+        <div class="detail-section">
+          <h4 class="detail-section__title">Observações</h4>
+          <p class="detail-grid__value" style="background:var(--surface-2); padding:10px; border-radius:8px; font-size:13px;">${sale.notes}</p>
+        </div>
+        ` : ''}
+
+        <div class="detail-section">
+          <h4 class="detail-section__title">Itens da Venda</h4>
+          <table class="detail-items-table">
+            <thead>
+              <tr>
+                <th>Produto</th>
+                <th class="cell--num">Qtd</th>
+                <th class="cell--num">Preço Unit.</th>
+                <th class="cell--num">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${itemsHtml || '<tr><td colspan="4" style="text-align:center;">Nenhum item registrado.</td></tr>'}
+            </tbody>
+          </table>
+
+          <div class="detail-totals">
+            <div class="detail-totals__row"><span>Subtotal</span><span>${utils.formatMoney(sale.subtotal)}</span></div>
+            ${utils.toNumber(sale.discount, 0) > 0 ? `<div class="detail-totals__row"><span>Desconto</span><span style="color:var(--danger)">- ${utils.formatMoney(sale.discount)}</span></div>` : ''}
+            <div class="detail-totals__row detail-totals__row--grand"><span>Total</span><span>${utils.formatMoney(total)}</span></div>
+            ${deposit > 0 ? `
+              <div class="detail-totals__row" style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+                <span>Sinal Pago</span><span>${utils.formatMoney(deposit)}</span>
+              </div>
+              <div class="detail-totals__row"><span style="color:var(--accent); font-weight:600;">Saldo a Receber</span><span style="color:var(--accent); font-weight:600;">${utils.formatMoney(saldo)}</span></div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    } catch (e) {
+      console.error('[modal-detail] erro:', e);
+      bodyEl.innerHTML = `<div class="alert alert--error">Erro ao carregar os itens da venda.</div>`;
     }
+  }
+
+  function openPinModal(saleId) {
+    const pinModal = document.createElement('div');
+    pinModal.className = 'modal';
+    pinModal.innerHTML = `
+      <div class="modal__backdrop" data-close-pin></div>
+      <div class="modal__dialog modal__dialog--sm" role="dialog" aria-modal="true">
+        <header class="modal__head">
+          <h2 class="modal__title">Autorização do Gestor</h2>
+          <button type="button" class="icon-btn modal__close" data-close-pin>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </header>
+        <div class="modal__body">
+          <p style="font-size:13.5px; color:var(--text-soft); margin-bottom:12px;">Digite o PIN de 6 dígitos do gestor para aprovar esta venda.</p>
+          <input type="password" id="gestor-pin" class="field-input" maxlength="6" inputmode="numeric" placeholder="••••••" style="font-size:24px; text-align:center; letter-spacing:8px; width:100%; padding:12px; border:2px solid var(--accent); border-radius:8px;">
+          <p id="pin-error" style="color:var(--danger); font-size:13px; margin-top:8px; display:none;"></p>
+        </div>
+        <footer class="modal__foot">
+          <button type="button" class="btn btn--ghost" data-close-pin>Cancelar</button>
+          <button type="button" class="btn btn--primary" id="btn-confirm-pin">Aprovar Venda</button>
+        </footer>
+      </div>
+    `;
+
+    document.body.appendChild(pinModal);
+    pinModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+
+    const input = pinModal.querySelector('#gestor-pin');
+    const errorEl = pinModal.querySelector('#pin-error');
+    const confirmBtn = pinModal.querySelector('#btn-confirm-pin');
+    
+    setTimeout(() => input.focus(), 100);
+
+    const closePin = () => {
+      pinModal.remove();
+    };
+
+    pinModal.querySelectorAll('[data-close-pin]').forEach(el => el.addEventListener('click', closePin));
+
+    confirmBtn.addEventListener('click', async () => {
+      const pin = input.value.trim();
+      if (pin.length !== 6) {
+        errorEl.textContent = 'O PIN deve ter 6 dígitos.';
+        errorEl.style.display = 'block';
+        return;
+      }
+
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Verificando...';
+      errorEl.style.display = 'none';
+
+      try {
+        const { error } = await window.db.rpc('approve_sale', {
+          p_sale_id: saleId,
+          p_pin: pin
+        });
+
+        if (error) throw error;
+
+        if (DH.toast) DH.toast('Venda aprovada com sucesso!', 'success');
+        
+        closePin();
+        close();
+        
+        if (DH.list && DH.list.loadSales) {
+          DH.list.loadSales();
+        }
+      } catch (err) {
+        console.error('[Aprovação] Erro:', err);
+        errorEl.textContent = err.message || 'PIN incorreto ou erro ao aprovar.';
+        errorEl.style.display = 'block';
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Aprovar Venda';
+      }
+    });
   }
 
   DH.modalDetail = { setup, open, close };
