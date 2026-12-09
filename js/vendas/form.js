@@ -632,7 +632,7 @@
   }
 
   /* =========================================================
-     SUBMIT
+     SUBMIT (Com Modal de Conferência)
      ========================================================= */
   async function onSubmit(event) {
     event.preventDefault();
@@ -642,6 +642,7 @@
     const mode = state.formMode;
     const warnEl = document.getElementById('payment-warn');
 
+    // Validações básicas
     if (mode !== 'quote' && mode !== 'quote_edit') {
       const depositVal = formEls.deposit ? utils.toNumber(formEls.deposit.value, 0) : 0;
       const totalVal = DH.payments ? DH.payments.getTotal() : 0;
@@ -668,6 +669,7 @@
       return;
     }
 
+    // Validação de estoque
     for (let i = 0; i < state.cart.length; i += 1) {
       const item = state.cart[i];
       if (item.quantity <= 0) {
@@ -694,6 +696,7 @@
       }
     }
 
+    // Monta Payload
     const subtotal = utils.round2(state.cart.reduce((sum, item) =>
       sum + utils.toNumber(item.subtotal, 0), 0));
 
@@ -712,6 +715,7 @@
     const primary      = mode === 'quote' || mode === 'quote_edit' ? null : DH.payments.getPrimary();
     const method       = (state.paymentMethods || []).find(m => m.code === (primary && primary.payment_method));
     const methodRequiresApproval = !!(method && method.requires_approval);
+    const changeAmount = (mode === 'quote' || mode === 'quote_edit') ? 0 : DH.payments.getChangeAmount();
 
     const payload = {
       customer_id: formEls.customer.value || null,
@@ -734,11 +738,14 @@
         quantity: item.quantity,
         unit_price: utils.round2(item.unit_price),
         subtotal: utils.round2(item.subtotal)
-      }))
+      })),
+      change_amount: changeAmount
     };
 
+    // Orçamentos vão direto
     if (mode === 'quote' || mode === 'quote_edit') { await submitQuote(payload); return; }
 
+    // Edição/Correção pedem senha antes
     if (mode === 'correct') {
       const saleLabel = state.correctingSale ? utils.formatSaleNumber(state.correctingSale) : '#—';
       DH.modalPassword.request(
@@ -757,7 +764,105 @@
       return;
     }
 
-    await submitCreate(payload);
+    // Nova venda: Abre o MODAL DE CONFERÊNCIA
+    openConferenceModal(payload);
+  }
+
+  /* =========================================================
+     MODAL DE CONFERÊNCIA FINANCEIRA
+     ========================================================= */
+  function openConferenceModal(payload) {
+    const modal = document.getElementById('conference-modal');
+    const body = document.getElementById('conf-body');
+    const btnBack = document.getElementById('btn-conf-back');
+    const btnBack2 = document.getElementById('btn-conf-back-2');
+    const btnConfirm = document.getElementById('btn-conf-confirm');
+    
+    if (!modal || !body) {
+      // Se o HTML do modal não existir, salva direto para não travar
+      submitCreate(payload);
+      return;
+    }
+
+    // Pega os dados consolidados do payments.js
+    const b = DH.payments.getBreakdown();
+
+    // Monta linhas de pagamento
+    let payRows = '';
+    payload.payments.forEach(p => {
+      const label = DH.utils.paymentLabel(p.payment_method);
+      payRows += `
+        <div class="conf-row">
+          <span>${label}</span>
+          <span>${utils.formatMoney(p.amount)}</span>
+        </div>
+      `;
+    });
+
+    // Bloco do Troco
+    let changeHtml = '';
+    if (b.change > 0) {
+      changeHtml = `
+        <div class="conf-highlight">
+          <span class="conf-highlight-label">Troco a Devolver</span>
+          <div class="conf-highlight-value">${utils.formatMoney(b.change)}</div>
+        </div>
+      `;
+    }
+
+    body.innerHTML = `
+      <div class="conf-receipt">
+        <div class="conf-row" style="margin-bottom:12px; padding-bottom:12px; border-bottom:1px dashed var(--border);">
+          <span>Subtotal (Itens)</span>
+          <span>${utils.formatMoney(payload.subtotal)}</span>
+        </div>
+        ${payload.discount > 0 ? `
+        <div class="conf-row">
+          <span>Desconto</span>
+          <span style="color:var(--danger)">- ${utils.formatMoney(payload.discount)}</span>
+        </div>
+        ` : ''}
+        <div class="conf-row total">
+          <span>Total da Venda</span>
+          <span>${utils.formatMoney(payload.total)}</span>
+        </div>
+      </div>
+
+      <h4 style="margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; color: var(--text-muted);">Formas de Pagamento</h4>
+      <div class="conf-receipt" style="background: transparent; padding: 0; border: 0;">
+        ${payRows}
+        ${b.cashTendered > 0 ? `
+        <div class="conf-row" style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+          <span>Dinheiro Recebido</span>
+          <span>${utils.formatMoney(b.cashTendered)}</span>
+        </div>
+        ` : ''}
+      </div>
+
+      ${changeHtml}
+    `;
+
+    const closeModal = () => modal.hidden = true;
+    btnBack.onclick = closeModal;
+    btnBack2.onclick = closeModal;
+
+    // O botão confirmar realmente salva
+    btnConfirm.onclick = async () => {
+      btnConfirm.disabled = true;
+      btnConfirm.innerHTML = '<span class="spinner"></span> Salvando...';
+      modal.hidden = true;
+      
+      await submitCreate(payload);
+      
+      // Reset do botão caso a venda dê erro e o usuário tente de novo
+      btnConfirm.disabled = false;
+      btnConfirm.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M20 6 9 17l-5-5"/></svg>
+        <span>Confirmar e Finalizar</span>
+      `;
+    };
+
+    modal.hidden = false;
   }
 
   /* =========================================================
@@ -779,7 +884,8 @@
         p_installment_count: payload.installment_count,
         p_installment_value: payload.installment_value,
         p_method_requires_appr: payload.method_requires_approval,
-        p_payments: payload.payments || null
+        p_payments: payload.payments || null,
+        p_change_amount: payload.change_amount
       });
       if (error) throw error;
 
@@ -810,8 +916,6 @@
       if (noStockField) noStockField.hidden = false;
 
       await DH.list.loadSales();
-      
-      // AQUI ESTAVA O ERRO: Removemos a chamada de switchTab
       if (DH.quotes) { await DH.quotes.loadQuotes(); }
       
       if (state.perms.approve && DH.modalApprovals) {
@@ -822,6 +926,15 @@
         DH.toast('Venda #' + utils.padNumber(saleNumber) + ' registrada e aguardando aprovação.', 'info');
       } else {
         DH.toast(saleNumber ? 'Venda #' + utils.padNumber(saleNumber) + ' registrada.' : 'Venda registrada.', 'success');
+        
+        // Pergunta de impressão pós-venda
+        if (DH.receipt && result && result.sale_id) {
+          setTimeout(() => {
+            if (confirm('Venda registrada! Deseja imprimir o comprovante?')) {
+              DH.receipt.print(result.sale_id, payload.payments, payload.change_amount);
+            }
+          }, 500);
+        }
       }
     } catch (error) {
       console.error('[DEV HUB] submitCreate:', error);
@@ -917,66 +1030,12 @@
     }
   }
 
-  // =========================================================
-  // SALVAR ORÇAMENTO
-  // =========================================================
   async function submitQuote(payload) {
     setSubmitting(true);
     try {
       const isEdit = !!state.editingQuoteId;
-      const validInput = document.getElementById('sale-valid-until');
-      const validUntil = validInput ? validInput.value || null : null;
-
-      let result;
-      if (isEdit) {
-        const { data, error } = await window.db
-          .from('quotes')
-          .update({
-            customer_id:      payload.customer_id,
-            subtotal:         payload.subtotal,
-            discount:         payload.discount,
-            total:            payload.total,
-            payment_method:   payload.payment_method,
-            notes:            payload.notes,
-            valid_until:      validUntil,
-            deposit_amount:   payload.deposit_amount || 0
-          })
-          .eq('id', state.editingQuoteId)
-          .select()
-          .single();
-
-        if (error) throw error;
-        result = data;
-
-        await window.db.from('quote_items').delete().eq('quote_id', state.editingQuoteId);
-        if (payload.items && payload.items.length > 0) {
-          const items = payload.items.map(it => ({
-            quote_id:      state.editingQuoteId,
-            product_id:    it.product_id,
-            product_name:  it.product_name,
-            quantity:      it.quantity,
-            unit_price:    it.unit_price,
-            subtotal:      it.subtotal
-          }));
-          const { error: itemsErr } = await window.db.from('quote_items').insert(items);
-          if (itemsErr) throw itemsErr;
-        }
-      } else {
-        const { data, error } = await window.db.rpc('create_quote', {
-          p_customer_id:    payload.customer_id,
-          p_subtotal:       payload.subtotal,
-          p_discount:       payload.discount,
-          p_total:          payload.total,
-          p_payment_method: payload.payment_method,
-          p_notes:          payload.notes,
-          p_valid_until:    validUntil,
-          p_items:          payload.items,
-          p_deposit_amount: payload.deposit_amount || 0
-        });
-        if (error) throw error;
-        result = Array.isArray(data) ? data[0] : data;
-      }
-
+      
+      const result = await DH.quotes.saveQuote(payload);
       const num = result && result.quote_number;
 
       DH.cart.reset();

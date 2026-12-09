@@ -1,28 +1,5 @@
 /* =========================================================
    DEV HUB · Módulo de Produtos
-   ---------------------------------------------------------
-   - CRUD de produtos
-   - Até 3 fotos (Supabase Storage: bucket `product-images`)
-   - Código interno + código de barras (EAN)
-   - Filtro de status: só mostra produtos APROVADOS
-   ---------------------------------------------------------
-   CORREÇÕES APLICADAS:
-   1. Preview de imagem usa `previewUrl` cacheado e é
-      revogado (URL.revokeObjectURL) em troca/remoção/reset.
-   2. Checkbox "Ativo" usa `disabled` (não aceita `readOnly`).
-   3. Guards de null em `setupProductForm`, `openConfirmModal`,
-      `onSubmitProduct` e `setSaving`.
-   4. `parseNumber` entende formato BR ("1.234,56") e US
-      ("1234.56").
-   5. `onPhotoSelected` ignora seleção durante salvamento.
-   6. Inputs de foto ficam bloqueados enquanto salva.
-   7. Update de produto detecta "0 linhas afetadas".
-   8. API pública `window.Produtos` exposta pro scanner.
-   9. [NOVO] `loadProducts` filtra por status='approved' —
-      produtos pendentes de aprovação NÃO aparecem aqui.
-      Eles ficam na página Aprovações.
-   10. [NOVO] `init` roda mesmo se o DOMContentLoaded já
-       disparou (evita tela travada em "Carregando...")
    ========================================================= */
 
 (function () {
@@ -47,19 +24,12 @@
     photos: []
   };
 
-  /* ---------------------------------------------------------
-     Boot: garante que init() rode mesmo se o DOMContentLoaded
-     já tiver disparado (script no fim do body).
-     --------------------------------------------------------- */
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {
     init();
   }
 
-  /* =========================================================
-     Init
-     ========================================================= */
   async function init() {
     const Auth = window.Auth;
 
@@ -87,13 +57,9 @@
 
     await loadProducts();
 
-    // Escuta o evento do módulo de aprovações pra recarregar
     window.addEventListener('products:reload', loadProducts);
   }
 
-  /* =========================================================
-     Sessão / usuário
-     ========================================================= */
   function watchAuthChanges() {
     window.db.auth.onAuthStateChange(function (event) {
       if (event === 'SIGNED_OUT' && !window.Auth.isSigningOut()) {
@@ -126,9 +92,6 @@
     }
   }
 
-  /* =========================================================
-     Sidebar / user menu / logout
-     ========================================================= */
   function setupSidebar() {
     const toggle = document.getElementById('menu-toggle');
     const overlay = document.getElementById('sidebar-overlay');
@@ -190,14 +153,21 @@
     });
   }
 
-  /* =========================================================
-     Toolbar / busca
-     ========================================================= */
   function setupToolbar() {
     const newBtn = document.getElementById('new-product-btn');
     const emptyNewBtn = document.getElementById('empty-new-btn');
-    if (newBtn) newBtn.addEventListener('click', openCreateModal);
-    if (emptyNewBtn) emptyNewBtn.addEventListener('click', openCreateModal);
+    
+    // Abre o modal de escolha (Manual vs Scanner)
+    const openChoice = () => {
+      if (window.EanScanner && typeof window.EanScanner.openChoiceModal === 'function') {
+        window.EanScanner.openChoiceModal();
+      } else {
+        openCreateModal(); // Fallback se o script do scanner não carregou
+      }
+    };
+
+    if (newBtn) newBtn.addEventListener('click', openChoice);
+    if (emptyNewBtn) emptyNewBtn.addEventListener('click', openChoice);
   }
 
   function setupSearch() {
@@ -229,16 +199,13 @@
     return String(value).toLowerCase().includes(term);
   }
 
-  /* =========================================================
-     Carregar produtos (SÓ APROVADOS)
-     ========================================================= */
   async function loadProducts() {
     showLoading(true);
 
     const { data, error } = await window.db
       .from('products')
       .select('*')
-      .eq('status', 'approved')                    // ⬅️ SÓ APROVADOS
+      .eq('status', 'approved')
       .order('created_at', { ascending: false });
 
     showLoading(false);
@@ -270,9 +237,6 @@
       : total + ' produtos cadastrados';
   }
 
-  /* =========================================================
-     Renderização
-     ========================================================= */
   function renderProducts() {
     const tbody = document.getElementById('products-body');
     const tableWrap = document.getElementById('products-table-wrap');
@@ -306,6 +270,12 @@
   function buildRow(product) {
     const row = document.createElement('tr');
     row.dataset.id = product.id || '';
+    row.style.cursor = 'pointer';
+
+    row.addEventListener('click', function (e) {
+      if (e.target.closest('button')) return;
+      openEditModal(product);
+    });
 
     row.appendChild(buildProductCell(product));
     row.appendChild(createCell(product.code || '—', 'cell--muted'));
@@ -435,7 +405,10 @@
       ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M12 20h9"/>' +
       '<path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
-    editBtn.addEventListener('click', function () { openEditModal(product); });
+    editBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      openEditModal(product);
+    });
 
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
@@ -449,7 +422,10 @@
       '<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>' +
       '<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>' +
       '<path d="M10 11v6M14 11v6"/></svg>';
-    delBtn.addEventListener('click', function () { openConfirmModal(product); });
+    delBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      openConfirmModal(product);
+    });
 
     wrap.appendChild(editBtn);
     wrap.appendChild(delBtn);
@@ -457,9 +433,6 @@
     return cell;
   }
 
-  /* =========================================================
-     Estados visuais
-     ========================================================= */
   function showLoading(isLoading) {
     const loading = document.getElementById('products-loading');
     const wrap = document.getElementById('products-table-wrap');
@@ -502,9 +475,6 @@
     alert.hidden = false;
   }
 
-  /* =========================================================
-     Fotos: setup dos 3 slots
-     ========================================================= */
   const photoEls = {};
 
   function setupPhotoSlots() {
@@ -521,9 +491,6 @@
     }
   }
 
-  /* =========================================================
-     Fotos: helpers
-     ========================================================= */
   function makeEmptyPhotoSlot() {
     return {
       url: null,
@@ -667,9 +634,6 @@
     renderPhotoSlots();
   }
 
-  /* =========================================================
-     Fotos: upload
-     ========================================================= */
   async function uploadPhoto(file, userId, order) {
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
     const path = userId + '/product-' + Date.now() + '-' + order + '.' + ext;
@@ -706,9 +670,6 @@
     return urls;
   }
 
-  /* =========================================================
-     Modal: produto
-     ========================================================= */
   const modalEls = {};
 
   function setupProductForm() {
@@ -854,7 +815,7 @@
         minimum_stock: minimumStock,
         active: modalEls.active.checked === true,
         image_urls: imageUrls,
-        status: 'approved'                       // ⬅️ criado pelo PC já é aprovado
+        status: 'approved'
       };
 
       if (state.editingId) {
@@ -878,7 +839,6 @@
       }
 
       releasePhotoPreviews();
-
       closeModal(modalEls.modal);
       await loadProducts();
     } catch (error) {
@@ -927,9 +887,6 @@
     modalEls.feedback.hidden = true;
   }
 
-  /* =========================================================
-     Modal: confirmar exclusão
-     ========================================================= */
   const confirmEls = {};
 
   function setupConfirmModal() {
@@ -1012,9 +969,6 @@
     if (label) label.textContent = isDeleting ? 'Excluindo...' : 'Excluir';
   }
 
-  /* =========================================================
-     Helpers de modal
-     ========================================================= */
   function openModal(modal) {
     if (!modal) return;
     modal.hidden = false;
@@ -1030,9 +984,6 @@
     if (!anyOpen) document.body.style.overflow = '';
   }
 
-  /* =========================================================
-     Helpers de imagens
-     ========================================================= */
   function getProductImageUrls(product) {
     const urls = [];
 
@@ -1051,9 +1002,6 @@
     return urls[0] || null;
   }
 
-  /* =========================================================
-     Toasts
-     ========================================================= */
   const TOAST_ICONS = {
     success:
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"' +
@@ -1113,9 +1061,6 @@
     });
   }
 
-  /* =========================================================
-     Formatação / conversão
-     ========================================================= */
   function formatPrice(value) {
     const number = parseNumber(value);
     if (number === null) return 'R$ 0,00';
@@ -1161,9 +1106,6 @@
     return String(parseInteger(value, 0));
   }
 
-  /* =========================================================
-     Erros
-     ========================================================= */
   function isForeignKeyError(error) {
     if (!error) return false;
     const code = String(error.code || '');
@@ -1213,30 +1155,30 @@
     return fallback;
   }
 
-  /* =========================================================
-     Utilidades
-     ========================================================= */
   function setText(elementId, text) {
     const el = document.getElementById(elementId);
     if (el) el.textContent = text;
   }
 
-  /* =========================================================
-     API pública — consumida pelo scanner
-     ========================================================= */
-  function openCreateModalWithBarcode(barcode) {
-    openCreateModal();
-    if (barcode && modalEls.barcode) {
-      modalEls.barcode.value = String(barcode);
-    }
-    if (modalEls.name) modalEls.name.focus();
-  }
-
   window.Produtos = {
     openCreateModal: openCreateModal,
-    openCreateModalWithBarcode: openCreateModalWithBarcode,
+    openCreateModalWithBarcode: openCreateModal,
     openEditModal: openEditModal,
     reload: loadProducts,
-    getProducts: function () { return state.all.slice(); }
+    getProducts: function () { return state.all.slice(); },
+    
+    // NOVO: Função chamada pelo módulo de Scanner EAN para injetar dados
+    openCreateModalWithData: function(data) {
+      openCreateModal();
+      
+      if (data.name && modalEls.name) modalEls.name.value = data.name;
+      if (data.description && modalEls.description) modalEls.description.value = data.description;
+      if (data.barcode && modalEls.barcode) modalEls.barcode.value = data.barcode;
+      
+      // Se veio imagem da API, tenta inserir no slot 0
+      if (data.imageFile) {
+        onPhotoSelected(0, data.imageFile);
+      }
+    }
   };
 })();
