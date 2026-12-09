@@ -1,5 +1,5 @@
 /* =========================================================
-   DEV HUB · Compras · receber
+   DEV HUB · Compras · receber (Com Controle de Lotes e UI Expandida)
    ========================================================= */
 
 (function () {
@@ -18,6 +18,94 @@
     status: '',
     activeKpi: 'all'
   };
+
+  // CSS Injetado para corrigir o Grid e expandir o modal
+  function injectStyles() {
+    if (document.getElementById('rcv-custom-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'rcv-custom-styles';
+    style.textContent = `
+      /* Deixa o modal bem mais largo */
+      .rcv-modal__dialog--lg { 
+        max-width: 1100px !important; 
+        width: 95% !important; 
+        padding: 0 !important;
+      }
+      
+      /* Cabeçalho e Linhas da Tabela */
+      .rcv-conf-head, .rcv-conf-row {
+        display: grid;
+        /* Coluna Item larga, resto fixo. Uso do minmax(0, ...) evita que o texto estoure a célula */
+        grid-template-columns: minmax(0, 2fr) 80px 80px 120px 120px 150px;
+        gap: 16px;
+        align-items: center;
+        padding: 14px 24px;
+        border-bottom: 1px solid var(--border);
+      }
+      
+      .rcv-conf-head {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        border-bottom: 2px solid var(--border);
+        background: var(--surface-2);
+      }
+      
+      .rcv-conf-head span { text-align: center; }
+      .rcv-conf-head span:first-child { text-align: left; }
+      
+      /* Célula do Nome do Produto */
+      .rcv-conf-name {
+        text-align: left !important;
+        font-weight: 500;
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap; /* Permite que o selo "Novo" desça se faltar espaço */
+        gap: 8px;
+        font-size: 14px;
+        line-height: 1.4;
+        word-break: break-word;
+      }
+      
+      .rcv-conf-num { 
+        text-align: center; 
+        font-size: 13px; 
+        color: var(--text-soft); 
+        white-space: nowrap;
+      }
+      
+      /* Inputs */
+      .rcv-conf-input {
+        width: 100%;
+        height: 40px;
+        border: 1px solid var(--border-strong);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--text);
+        padding: 0 12px;
+        font-size: 14px;
+        outline: none;
+        box-sizing: border-box;
+        text-align: center;
+        transition: border-color 0.2s, box-shadow 0.2s;
+      }
+      
+      .rcv-conf-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+      .rcv-conf-input:disabled { opacity: 0.5; cursor: not-allowed; background: var(--surface-2); }
+      
+      .rcv-conf-row.is-divergent { background: rgba(245, 158, 11, 0.05); }
+      
+      /* Ajuste fino para o input de data não cortar o calendário */
+      .rcv-conf-input[type="date"] { padding: 0 8px; font-size: 13px; }
+      
+      /* Responsividade: Se a tela for pequena, rola para os lados */
+      .rcv-conference { overflow-x: auto; }
+    `;
+    document.head.appendChild(style);
+  }
 
   function statusInfo(status) {
     const s = String(status || '').toLowerCase();
@@ -134,6 +222,8 @@
   }
 
   async function openReceiveModal(purchaseId) {
+    injectStyles();
+
     try {
       const { purchase, items, events } = await API.getPurchase(purchaseId);
 
@@ -142,32 +232,32 @@
       modal.innerHTML = `
         <div class="rcv-modal__backdrop" data-close></div>
         <div class="rcv-modal__dialog rcv-modal__dialog--lg">
-          <header class="rcv-modal__head">
+          <header class="rcv-modal__head" style="padding: 20px 24px;">
             <div>
-              <h3 class="rcv-modal__title">Receber ${escapeHTML(purchase.code)}</h3>
-              <p class="rcv-modal__sub">${escapeHTML(purchase.supplier_name || 'Sem fornecedor')} · ${fmtBRL(purchase.total_cents)}</p>
+              <h3 class="rcv-modal__title" style="font-size: 20px;">Receber ${escapeHTML(purchase.code)}</h3>
+              <p class="rcv-modal__sub" style="font-size: 14px; margin-top: 4px;">${escapeHTML(purchase.supplier_name || 'Sem fornecedor')} · ${fmtBRL(purchase.total_cents)}</p>
             </div>
             <button type="button" class="rcv-modal__close" data-close aria-label="Fechar">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
           </header>
 
-          <div class="rcv-modal__body">
+          <div class="rcv-modal__body" style="padding: 24px;">
             <div class="rcv-conference" id="rcv-conference">
               <div class="rcv-conf-head">
                 <span>Item</span>
                 <span class="rcv-conf-num">Pedido</span>
                 <span class="rcv-conf-num">Recebido</span>
                 <span class="rcv-conf-num">Receber agora</span>
-                <span class="rcv-conf-num">Divergência</span>
-                <span style="text-align:right">Status</span>
+                <span class="rcv-conf-num">Lote</span>
+                <span class="rcv-conf-num">Validade</span>
               </div>
               <div id="rcv-conf-body"></div>
             </div>
-            <div id="rcv-error" hidden class="rcv-err"></div>
+            <div id="rcv-error" hidden class="rcv-err" style="color:var(--danger); font-size:13px; margin-top:16px; text-align:center; font-weight: 500;"></div>
           </div>
 
-          <footer class="rcv-modal__foot">
+          <footer class="rcv-modal__foot" style="padding: 16px 24px;">
             <button type="button" class="cmp-btn cmp-btn--ghost" data-close>Cancelar</button>
             <button type="button" class="cmp-btn cmp-btn--primary" id="rcv-confirm">
               <span class="cmp-cnpj__spinner" aria-hidden="true"></span>
@@ -202,7 +292,7 @@
       const isOk = pendente === 0;
       
       const isNewProduct = !it.product_id;
-
+      
       return `
         <div class="rcv-conf-row ${isOk ? '' : (isParcial ? 'is-divergent' : '')}"
              data-item-id="${it.id}"
@@ -213,40 +303,30 @@
              data-expected="${ped}"
              data-received="${jaRecebido}"
              data-pending="${pendente}">
+          
           <span class="rcv-conf-name">
             ${escapeHTML(it.description || '—')}
-            ${isNewProduct ? `<span class="badge badge--warning" style="margin-left:6px;font-size:10px;">Novo</span>` : ''}
+            ${isNewProduct ? `<span class="badge badge--warning" style="font-size:10px; white-space:nowrap;">Novo</span>` : ''}
           </span>
+          
           <span class="rcv-conf-num">${ped} ${escapeHTML(it.unit || 'un')}</span>
           <span class="rcv-conf-num">${jaRecebido}</span>
+          
           <span>
             <input type="number" class="rcv-conf-input" data-qty min="0" max="${pendente}" step="1" value="${pendente}" ${isOk ? 'disabled' : ''} />
           </span>
-          <span class="rcv-conf-num" data-diff>${isOk ? '—' : '0'}</span>
-          <span style="text-align:right">
-            ${isOk
-              ? '<span class="rcv-status rcv-status--recebida">Completo</span>'
-              : (isParcial ? '<span class="rcv-div-badge">Parcial</span>' : '<span class="rcv-status rcv-status--pendente_recebimento">Pendente</span>')}
+          
+          <span>
+            <input type="text" class="rcv-conf-input" data-batch placeholder="Lote" ${isOk ? 'disabled' : ''} />
           </span>
+          
+          <span>
+            <input type="date" class="rcv-conf-input" data-expiry title="Validade" ${isOk ? 'disabled' : ''} />
+          </span>
+          
         </div>
       `;
     }).join('');
-
-    body.querySelectorAll('.rcv-conf-row').forEach(row => {
-      const input = row.querySelector('[data-qty]');
-      if (!input) return;
-      const update = () => {
-        const pending = Number(row.dataset.pending) || 0;
-        const qty = Number(input.value) || 0;
-        const diff = qty - pending;
-        const diffEl = row.querySelector('[data-diff]');
-        if (diffEl) {
-          diffEl.textContent = diff === 0 ? '0' : (diff > 0 ? '+' + diff : String(diff));
-          diffEl.className = 'rcv-conf-num ' + (diff === 0 ? 'rcv-conf-diff--zero' : (diff > 0 ? 'rcv-conf-diff--pos' : 'rcv-conf-diff--neg'));
-        }
-      };
-      input.addEventListener('input', update);
-    });
   }
 
   function wireConfirm(modal, purchase, close) {
@@ -270,14 +350,18 @@
           const qty = Number(qtyInput.value) || 0;
           if (qty <= 0) continue;
 
-          // Envia tudo para a RPC. Se product_id for nulo, a RPC cria o produto.
+          const batchInput = row.querySelector('[data-batch]');
+          const expiryInput = row.querySelector('[data-expiry]');
+
           payload.push({ 
             item_id: row.dataset.itemId, 
             product_id: row.dataset.productId || null,
             qty,
             name: row.dataset.name,
             price: Number(row.dataset.price) / 100,
-            unit: row.dataset.unit
+            unit: row.dataset.unit,
+            batch_number: batchInput && batchInput.value.trim() ? batchInput.value.trim() : null,
+            expiry_date: expiryInput && expiryInput.value ? expiryInput.value : null
           });
         }
 
@@ -285,7 +369,6 @@
           throw new Error('Informe ao menos uma quantidade para receber.');
         }
 
-        // Chama a RPC transacional do Supabase
         const res = await API.receivePurchase(purchase.id, payload);
         
         const statusFinal = res && res.status ? (STATUS_LABEL[res.status] || res.status) : 'recebida';
