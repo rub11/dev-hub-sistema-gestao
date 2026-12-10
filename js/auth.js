@@ -13,7 +13,7 @@
     isConfigured() {
       return (
         !!window.devHubSupabase &&
-        typeof window.devHubSupabase.auth?.signInWithPassword === 'function'
+        typeof window.devHubSupabase.auth?.verifyOtp === 'function'
       );
     },
 
@@ -61,90 +61,84 @@
       return data?.session || null;
     },
 
-    async signIn(companyCode, email, password) {
+    // NOVO FLUXO DE LOGIN NUMÉRICO
+    async signIn(companyCode, loginCode, pin) {
       const supabase = this.getClient();
       if (!supabase) throw new Error('Supabase não está configurado.');
 
       const code = String(companyCode || '').trim().toUpperCase();
-      const normalizedEmail = String(email || '').trim().toLowerCase();
-      const normalizedPassword = String(password || '');
+      const login = String(loginCode || '').trim();
+      const numericPin = String(pin || '');
 
-      if (!normalizedEmail) throw new Error('Informe seu e-mail.');
-      if (!normalizedPassword) throw new Error('Informe sua senha.');
+      if (!code) throw new Error('Informe o código da empresa.');
+      if (!login || login.length !== 5) throw new Error('O login deve ter 5 dígitos.');
+      if (!numericPin || numericPin.length !== 6) throw new Error('A senha deve ter 6 dígitos.');
 
-      const { data: authData, error: authError } =
-        await supabase.auth.signInWithPassword({
-          email: normalizedEmail,
-          password: normalizedPassword
+      try {
+        // 1. Chama a Edge Function (rapid-handler) para validar e gerar o token
+        const { data: fnData, error: fnError } = await supabase.functions.invoke('rapid-handler', {
+          body: { companyCode: code, loginCode: login, pin: numericPin }
         });
 
-      if (authError) {
-        console.error('[DEV HUB] Erro no login:', authError);
-        throw new Error(this._mapAuthError(authError));
-      }
-
-      const user = authData?.user;
-      if (!user) {
-        await this._safeSignOut(supabase);
-        throw new Error('Não foi possível identificar o usuário.');
-      }
-
-      if (code) {
-        const { data: companyData, error: companyError } =
-          await supabase.rpc('validate_company_login', { p_company_code: code });
-
-        if (companyError) {
-          console.error('[DEV HUB] Erro ao validar empresa:', companyError);
-          await this._safeSignOut(supabase);
-          this._purgeLocalContext();
-          throw new Error('Não foi possível validar a empresa.');
+        if (fnError) {
+          console.error('[DEV HUB] Erro na Edge Function:', fnError);
+          let msg = 'Erro de conexão com o servidor de login.';
+          if (fnError.context && typeof fnError.context.json === 'function') {
+            try {
+              const body = await fnError.context.json();
+              if (body && body.error) msg = body.error;
+            } catch (e) {}
+          } else if (fnError.message) {
+             msg = fnError.message;
+          }
+          throw new Error(msg);
         }
 
-        const membership = Array.isArray(companyData) ? companyData[0] : companyData;
-        if (!membership) {
-          await this._safeSignOut(supabase);
-          this._purgeLocalContext();
-          throw new Error('O código da empresa não corresponde ao seu acesso.');
+        if (fnData?.error) {
+          throw new Error(fnData.error);
         }
 
-        return this._applyMembership(supabase, user, membership);
+        // 2. Usa o token gerado para criar a sessão real no Supabase Auth
+        const { data: authData, error: authError } = await supabase.auth.verifyOtp({
+          type: 'magiclink',
+          token_hash: fnData.token_hash
+        });
+
+        if (authError || !authData?.user) {
+          console.error('[DEV HUB] Erro no verifyOtp:', authError);
+          throw new Error('Não foi possível iniciar a sessão. Token inválido.');
+        }
+
+        // CORREÇÃO CRÍTICA: Força o Supabase a ler a sessão do localStorage 
+        // e sincronizar o estado interno antes de navegar para a próxima página.
+        await supabase.auth.getSession();
+
+        const user = authData.user;
+
+        // 3. Busca os vínculos do usuário
+        const { data: list, error: listError } = await supabase.rpc('list_my_memberships');
+
+        if (listError) {
+          console.error('[DEV HUB] Erro ao listar empresas:', listError);
+          await this._safeSignOut(supabase);
+          this._purgeLocalContext();
+          throw new Error('Não foi possível identificar suas empresas.');
+        }
+
+        const memberships = Array.isArray(list) ? list : (list ? [list] : []);
+
+        if (memberships.length === 0) {
+          await this._safeSignOut(supabase);
+          this._purgeLocalContext();
+          throw new Error('Sua conta não está vinculada a nenhuma empresa. Contate o administrador.');
+        }
+
+        const activeMembership = memberships.find(m => m.organization_id && m.organization_code === code) || memberships[0];
+
+        return this._applyMembership(supabase, user, activeMembership);
+      } catch (error) {
+        throw error;
       }
-
-      const { data: list, error: listError } = await supabase.rpc('list_my_memberships');
-
-      if (listError) {
-        console.error('[DEV HUB] Erro ao listar empresas:', listError);
-        await this._safeSignOut(supabase);
-        this._purgeLocalContext();
-        throw new Error('Não foi possível identificar suas empresas.');
-      }
-
-      const memberships = Array.isArray(list) ? list : (list ? [list] : []);
-
-      if (memberships.length === 0) {
-        await this._safeSignOut(supabase);
-        this._purgeLocalContext();
-        throw new Error('Sua conta não está vinculada a nenhuma empresa. Contate o administrador.');
-      }
-
-      if (memberships.length === 1) {
-        return this._applyMembership(supabase, user, memberships[0]);
-      }
-
-      return {
-        needsCompanyChoice: true,
-        user: user,
-        memberships: memberships
-      };
-    },
-
-    async completeSignIn(membership) {
-      const supabase = this.getClient();
-      const session = await this.getSession();
-      if (!supabase || !session?.user) {
-        throw new Error('Sessão expirada. Faça login novamente.');
-      }
-      return this._applyMembership(supabase, session.user, membership);
     },
 
     async _applyMembership(supabase, user, membership) {
@@ -155,6 +149,15 @@
         this._purgeLocalContext();
         throw new Error(msg);
       };
+            this._purgeLocalContext();
+      this._persistLocalContext(sessionUser);
+
+      // FORÇA A LIBERAÇÃO DA TELA CASO O GUARD ANTIGO ESTEJA COM BUG
+      if (document.documentElement.classList.contains('guard-locked')) {
+        document.documentElement.classList.remove('guard-locked');
+      }
+
+      return sessionUser;
 
       const orgActive  = membership.organization_active ?? membership.is_organization_active ?? true;
       const userActive = membership.user_active ?? membership.is_user_active ?? true;
@@ -165,21 +168,13 @@
       const statusEffective = String(membership.status_effective || 'active').toLowerCase();
 
       if (BLOCKING_STATUSES.includes(statusEffective)) {
-        if (statusEffective === 'banned') return failAndOut('Sua conta está banida. Entre em contato com o administrador.');
-        if (statusEffective === 'suspended') {
-          const until = membership.block_until ? new Date(membership.block_until).toLocaleString('pt-BR') : null;
-          return failAndOut(until ? 'Sua conta está suspensa até ' + until + '.' : 'Sua conta está suspensa. Entre em contato com o administrador.');
-        }
-        if (statusEffective === 'inactive') return failAndOut('Sua conta está inativa. Entre em contato com o administrador.');
-        if (statusEffective === 'vacation') {
-          const start = membership.vacation_start ? new Date(membership.vacation_start).toLocaleDateString('pt-BR') : '—';
-          const end = membership.vacation_end ? new Date(membership.vacation_end).toLocaleDateString('pt-BR') : '—';
-          return failAndOut('Você está em férias (' + start + ' a ' + end + '). O acesso será liberado automaticamente ao fim do período.');
-        }
+        if (statusEffective === 'banned') return failAndOut('Sua conta está banida.');
+        if (statusEffective === 'suspended') return failAndOut('Sua conta está suspensa.');
+        if (statusEffective === 'inactive') return failAndOut('Sua conta está inativa.');
+        if (statusEffective === 'vacation') return failAndOut('Você está em férias.');
       }
 
       if (membership.user_id && membership.user_id !== user.id) {
-        console.error('[DEV HUB] Inconsistência de usuário na validação.');
         return failAndOut('Não foi possível validar seu acesso.');
       }
 
@@ -201,9 +196,7 @@
             isPlatformAdmin = profileRow.is_platform_admin === true;
           }
         }
-      } catch (e) {
-        console.warn('[DEV HUB] Não foi possível ler perfil no login:', e);
-      }
+      } catch (e) {}
 
       if (!isPlatformAdmin && !profileRead) {
         isPlatformAdmin = await this._fetchPlatformAdminFlag(supabase, user.id);
@@ -236,29 +229,6 @@
       }
     },
 
-    _mapAuthError(authError) {
-      const status = authError?.status;
-      const code = String(authError?.code || '').toLowerCase();
-      const message = String(authError?.message || '').toLowerCase();
-
-      if (message.includes('failed to fetch') || message.includes('network') || message.includes('load failed')) {
-        return 'Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.';
-      }
-      if (code === 'email_not_confirmed' || message.includes('email not confirmed')) {
-        return 'Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.';
-      }
-      if (status === 429 || code === 'over_request_rate_limit' || message.includes('rate limit') || message.includes('too many requests') || message.includes('for security purposes')) {
-        return 'Muitas tentativas em pouco tempo. Aguarde alguns instantes e tente novamente.';
-      }
-      if (code === 'user_banned' || message.includes('banned')) {
-        return 'Este acesso foi bloqueado. Entre em contato com o administrador.';
-      }
-      if (code === 'invalid_credentials' || message.includes('invalid login credentials')) {
-        return 'E-mail ou senha incorretos.';
-      }
-      return 'Não foi possível realizar o login. Tente novamente em instantes.';
-    },
-
     async _fetchPlatformAdminFlag(supabase, userId) {
       if (!supabase || !userId) return false;
       try {
@@ -268,13 +238,9 @@
           .eq('id', userId)
           .limit(1);
 
-        if (error) {
-          console.warn('[DEV HUB] Falha ao ler is_platform_admin:', error);
-          return false;
-        }
+        if (error) return false;
         return Boolean(data && data[0] && data[0].is_platform_admin === true);
       } catch (e) {
-        console.warn('[DEV HUB] Erro inesperado ao ler is_platform_admin:', e);
         return false;
       }
     },
@@ -311,25 +277,15 @@
         const status = String(row.status || 'active').toLowerCase();
         if (!BLOCKING_STATUSES.includes(status)) return false;
 
-        try { sessionStorage.setItem('devhub_signing_out', '1'); } catch (e) { /* ignora */ }
-        try { localStorage.setItem('devhub_signing_out', '1'); } catch (e) { /* ignora */ }
+        try { sessionStorage.setItem('devhub_signing_out', '1'); } catch (e) { }
+        try { localStorage.setItem('devhub_signing_out', '1'); } catch (e) { }
         this._purgeLocalContext();
 
         let url = 'index.html?blocked=' + encodeURIComponent(status);
-
-        if (status === 'suspended' && row.block_until) {
-          url += '&until=' + encodeURIComponent(new Date(row.block_until).toLocaleString('pt-BR'));
-        }
-        if (status === 'vacation') {
-          if (row.vacation_start) url += '&start=' + encodeURIComponent(new Date(row.vacation_start).toLocaleDateString('pt-BR'));
-          if (row.vacation_end) url += '&end=' + encodeURIComponent(new Date(row.vacation_end).toLocaleDateString('pt-BR'));
-        }
-
         await this._safeSignOut(supabase);
         window.location.href = url;
         return true;
       } catch (e) {
-        console.warn('[DEV HUB] Erro no guard de status:', e);
         return false;
       }
     },
@@ -349,7 +305,6 @@
         if (!raw) return null;
         return JSON.parse(raw);
       } catch (error) {
-        console.error('[DEV HUB] Erro ao ler usuário:', error);
         return null;
       }
     },
@@ -378,53 +333,24 @@
           .maybeSingle();
 
         if (!error && data) profileRow = data;
-        else if (error) console.warn('[DEV HUB] getProfile: falha em profiles.', error);
-      } catch (e) {
-        console.warn('[DEV HUB] getProfile: erro em profiles.', e);
-      }
-
-      if (!profileRow || !profileRow.organization_id) {
-        try {
-          const { data, error } = await supabase
-            .from('organization_members')
-            .select('organization_id, role, role_slug, name, email')
-            .eq('user_id', uid)
-            .eq('active', true)
-            .order('created_at', { ascending: false })
-            .limit(1);
-
-          if (!error && data && data[0]) {
-            profileRow = profileRow || {};
-            profileRow.organization_id = profileRow.organization_id || data[0].organization_id;
-            profileRow.role = profileRow.role || data[0].role;
-            profileRow.role_slug = profileRow.role_slug || data[0].role_slug;
-            profileRow.name = profileRow.name || data[0].name;
-            profileRow.email = profileRow.email || data[0].email;
-          }
-        } catch (e) {
-          console.warn('[DEV HUB] getProfile: erro em organization_members.', e);
-        }
-      }
+      } catch (e) {}
 
       const orgId = profileRow?.organization_id;
       if (!orgId) {
-        console.error('[DEV HUB] getProfile: usuário sem organização vinculada.');
         this._purgeLocalContext();
         return null;
       }
 
       let organizationName = '';
       try {
-        const { data: orgRow, error: orgErr } = await supabase
+        const { data: orgRow } = await supabase
           .from('organizations')
           .select('name')
           .eq('id', orgId)
           .maybeSingle();
 
-        if (!orgErr && orgRow) organizationName = orgRow.name || '';
-      } catch (e) {
-        console.warn('[DEV HUB] getProfile: falha ao ler organizations.', e);
-      }
+        if (orgRow) organizationName = orgRow.name || '';
+      } catch (e) {}
 
       const context = {
         user_id: uid,
@@ -442,74 +368,11 @@
       return context;
     },
 
-    getCurrentRole() {
-      const stored = this.getStoredUser();
-      if (!stored) return '';
-      return String(stored.role || '').toLowerCase();
-    },
-
-    getCurrentRoleSlug() {
-      const stored = this.getStoredUser();
-      if (!stored) return '';
-      return String(stored.role_slug || '').toLowerCase();
-    },
-
-    hasRole(roles) {
-      if (!Array.isArray(roles) || roles.length === 0) return false;
-      const current = this.getCurrentRole();
-      if (!current) return false;
-      const normalized = roles.map(function (r) { return String(r || '').toLowerCase(); });
-      return normalized.indexOf(current) !== -1;
-    },
-
-    async requireRole(roles) {
-      const session = await this.requireSession();
-      if (!session) return null;
-
-      let context = this.getStoredUser();
-      if (!context || !context.role) {
-        context = await this.getProfile(session.user.id);
-      }
-
-      if (!context || !this.hasRole(roles)) {
-        window.location.replace(HOME_URL);
-        return null;
-      }
-      return context;
-    },
-
-    roleLabel(role) {
-      const key = String(role || '').trim().toLowerCase();
-      if (!key) return '';
-      if (key === 'platform_admin') return 'Administrador da Plataforma';
-      if (key === 'admin' || key === 'administrador') return 'Administrador';
-      if (key === 'gestor' || key === 'manager') return 'Gestor';
-      if (key === 'leader' || key === 'lider') return 'Líder';
-      if (key === 'user' || key === 'usuario' || key === 'usuário') return 'Funcionário';
-      return key.charAt(0).toUpperCase() + key.slice(1);
-    },
-
-    isPlatformAdmin() {
-      const stored = this.getStoredUser();
-      return Boolean(stored && stored.is_platform_admin === true);
-    },
-
-    async requirePlatformAdmin() {
-      const session = await this.requireSession();
-      if (!session) return null;
-      const stored = this.getStoredUser();
-      if (!stored || stored.is_platform_admin !== true) {
-        window.location.replace(HOME_URL);
-        return null;
-      }
-      return stored;
-    },
-
     async signOut() {
       const supabase = this.getClient();
       try {
-        try { sessionStorage.setItem('devhub_signing_out', '1'); } catch (e) { /* ignora */ }
-        try { localStorage.setItem('devhub_signing_out', '1'); } catch (e) { /* ignora */ }
+        try { sessionStorage.setItem('devhub_signing_out', '1'); } catch (e) { }
+        try { localStorage.setItem('devhub_signing_out', '1'); } catch (e) { }
         this._purgeLocalContext();
         await this._safeSignOut(supabase);
       } finally {
@@ -525,18 +388,24 @@
     const form = document.getElementById('login-form');
     if (!form) return;
 
-    const fieldsWrap       = document.getElementById('login-fields');
     const companyCodeInput = document.getElementById('company-code');
-    const emailInput       = document.getElementById('email');
+    const loginCodeInput   = document.getElementById('login-code');
     const passwordInput    = document.getElementById('password');
-    const pickerWrap       = document.getElementById('company-picker');
-    const companySelect    = document.getElementById('company-select');
-    const backBtn          = document.getElementById('back-to-login');
     const submitButton     = document.getElementById('login-submit');
     const feedback         = document.getElementById('login-feedback');
     const togglePassword   = document.getElementById('toggle-password');
 
-    let pendingMemberships = null;
+    // Máscaras numéricas
+    if (loginCodeInput) {
+      loginCodeInput.addEventListener('input', function () {
+        this.value = this.value.replace(/\D/g, '').slice(0, 5);
+      });
+    }
+    if (passwordInput) {
+      passwordInput.addEventListener('input', function () {
+        this.value = this.value.replace(/\D/g, '').slice(0, 6);
+      });
+    }
 
     function showFeedback(message, type) {
       if (!feedback) return;
@@ -556,62 +425,10 @@
       if (!submitButton) return;
       submitButton.disabled = loading;
       submitButton.classList.toggle('is-loading', loading);
-      submitButton.setAttribute('aria-busy', String(loading));
       const buttonLabel = submitButton.querySelector('.btn__label');
       if (buttonLabel) {
-        if (pendingMemberships) {
-          buttonLabel.textContent = loading ? 'ENTRANDO...' : 'ENTRAR NESTA EMPRESA';
-        } else {
-          buttonLabel.textContent = loading ? 'ENTRANDO...' : 'ENTRAR';
-        }
+        buttonLabel.textContent = loading ? 'ENTRANDO...' : 'ENTRAR';
       }
-    }
-
-    function enterChoiceMode(memberships) {
-      pendingMemberships = memberships;
-      if (fieldsWrap) fieldsWrap.hidden = true;
-      if (pickerWrap) pickerWrap.hidden = false;
-
-      if (companySelect) {
-        companySelect.innerHTML = '';
-        memberships.forEach(function (m) {
-          const opt = document.createElement('option');
-          opt.value = m.organization_id;
-          opt.textContent = (m.organization_name || 'Empresa') + (m.organization_code ? ' (' + m.organization_code + ')' : '');
-          companySelect.appendChild(opt);
-        });
-      }
-
-      if (backBtn) backBtn.hidden = false;
-      const label = submitButton.querySelector('.btn__label');
-      if (label) label.textContent = 'ENTRAR NESTA EMPRESA';
-      if (companySelect && typeof companySelect.focus === 'function') companySelect.focus();
-    }
-
-    function exitChoiceMode() {
-      pendingMemberships = null;
-      if (fieldsWrap) fieldsWrap.hidden = false;
-      if (pickerWrap) pickerWrap.hidden = true;
-      if (backBtn) backBtn.hidden = true;
-      const label = submitButton && submitButton.querySelector('.btn__label');
-      if (label) label.textContent = 'ENTRAR';
-      hideFeedback();
-    }
-
-    if (backBtn) {
-      backBtn.addEventListener('click', async function () {
-        const supabase = Auth.getClient();
-        await Auth._safeSignOut(supabase);
-        Auth._purgeLocalContext();
-        exitChoiceMode();
-        if (emailInput) emailInput.focus();
-      });
-    }
-
-    if (companyCodeInput) {
-      companyCodeInput.addEventListener('input', function () {
-        companyCodeInput.value = companyCodeInput.value.toUpperCase().replace(/\s+/g, '');
-      });
     }
 
     if (togglePassword && passwordInput) {
@@ -627,55 +444,32 @@
       event.preventDefault();
       hideFeedback();
 
-      if (pendingMemberships) {
-        const orgId = companySelect ? companySelect.value : '';
-        const membership = pendingMemberships.find(function (m) { return m.organization_id === orgId; });
-
-        if (!membership) { showFeedback('Escolha uma empresa válida.'); return; }
-
-        setLoading(true);
-        try {
-          await Auth.completeSignIn(membership);
-          try { sessionStorage.removeItem('devhub_signing_out'); } catch (e) {}
-          try { localStorage.removeItem('devhub_signing_out'); } catch (e) {}
-          window.location.href = HOME_URL;
-        } catch (error) {
-          console.error('[DEV HUB] Falha ao entrar na empresa:', error);
-          showFeedback(error?.message || 'Não foi possível entrar nesta empresa.');
-        } finally {
-          setLoading(false);
-        }
-        return;
-      }
-
       const companyCode = (companyCodeInput?.value || '').trim().toUpperCase();
-      const email = (emailInput?.value || '').trim().toLowerCase();
+      const loginCode = (loginCodeInput?.value || '').trim();
       const password = passwordInput?.value || '';
 
-      if (companyCode && !/^[A-Z0-9-]{2,40}$/.test(companyCode)) {
-        showFeedback('O código da empresa é inválido.');
+      if (!companyCode) {
+        showFeedback('Informe o código da empresa.');
         if (companyCodeInput) companyCodeInput.focus();
         return;
       }
-      if (!email) { showFeedback('Informe seu e-mail.'); if (emailInput) emailInput.focus(); return; }
-      if (!password) { showFeedback('Informe sua senha.'); if (passwordInput) passwordInput.focus(); return; }
-      if (!Auth.isConfigured()) {
-        showFeedback('Não foi possível conectar ao sistema. Tente novamente.');
-        console.error('[DEV HUB] Supabase não configurado.');
+      if (loginCode.length !== 5) {
+        showFeedback('O login deve ter exatamente 5 dígitos.');
+        if (loginCodeInput) loginCodeInput.focus();
+        return;
+      }
+      if (password.length !== 6) {
+        showFeedback('A senha deve ter exatamente 6 dígitos.');
+        if (passwordInput) passwordInput.focus();
         return;
       }
 
       setLoading(true);
       try {
-        const result = await Auth.signIn(companyCode, email, password);
-        if (result && result.needsCompanyChoice) {
-          enterChoiceMode(result.memberships);
-          hideFeedback();
-          return;
-        }
+        await Auth.signIn(companyCode, loginCode, password);
         try { sessionStorage.removeItem('devhub_signing_out'); } catch (e) {}
         try { localStorage.removeItem('devhub_signing_out'); } catch (e) {}
-        window.location.href = HOME_URL;
+        window.location.href = 'welcome.html';
       } catch (error) {
         console.error('[DEV HUB] Falha no login:', error);
         showFeedback(error?.message || 'Não foi possível realizar o login.');
@@ -686,31 +480,6 @@
 
     try { sessionStorage.removeItem('devhub_signing_out'); } catch (e) {}
     try { localStorage.removeItem('devhub_signing_out'); } catch (e) {}
-
-    (function showBlockedMessage() {
-      const params = new URLSearchParams(window.location.search);
-      const blocked = params.get('blocked');
-      if (!blocked) return;
-
-      const msgs = {
-        banned:    'Sua conta está banida. Entre em contato com o administrador.',
-        inactive:  'Sua conta está inativa. Entre em contato com o administrador.',
-        suspended: 'Sua conta está suspensa' + (params.get('until') ? ' até ' + params.get('until') : '') + '.',
-        vacation:  'Você está em férias' + (params.get('start') && params.get('end') ? ' (' + params.get('start') + ' a ' + params.get('end') + ')' : '') + '.'
-      };
-
-      const msg = msgs[blocked] || 'Seu acesso foi bloqueado.';
-      const fb = document.getElementById('login-feedback');
-      if (fb) {
-        fb.textContent = msg;
-        fb.className = 'feedback feedback--error';
-        fb.hidden = false;
-      }
-      try {
-        const clean = window.location.pathname + window.location.hash;
-        window.history.replaceState({}, '', clean);
-      } catch (e) {}
-    })();
 
     Auth.redirectIfAuthenticated().catch(function (error) {
       console.error('[DEV HUB] Erro ao verificar sessão:', error);
@@ -724,7 +493,6 @@
     const file = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
     const publicFiles = ['index.html', 'login.html', ''];
     
-    // Se for página pública, libera na hora
     if (publicFiles.includes(file)) {
       resolve(true);
       return;
@@ -732,11 +500,11 @@
 
     document.documentElement.classList.add('auth-checking');
 
-    // Tenta validar a sessão com timeout de 5 segundos
+    // Aumentado para 15 segundos para evitar que a lentidão do banco chute o usuário
     const timeout = setTimeout(() => {
       console.warn('[Guard] Timeout na validação. Redirecionando...');
       window.location.replace('index.html');
-    }, 5000);
+    }, 15000);
 
     if (typeof Auth !== 'undefined' && typeof Auth.getSession === 'function') {
       Auth.getSession().then(function(session) {
@@ -747,7 +515,7 @@
           }
         } else {
           document.documentElement.classList.remove('auth-checking');
-          resolve(true); // Libera a execução das outras páginas
+          resolve(true); 
         }
       }).catch(function(err) {
         clearTimeout(timeout);
@@ -762,12 +530,10 @@
     }
   });
 
-  // Helper para ser usado nos outros JS
   Auth.requireAuth = async function() {
     return Auth.readyPromise;
   };
 
-  /* API GLOBAL */
   window.Auth = Auth;
 
 })();

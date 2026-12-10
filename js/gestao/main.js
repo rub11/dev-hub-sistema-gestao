@@ -23,9 +23,25 @@
     setupSidebar();
     setupUserMenu();
     setupLogout();
-    Gestao.userModal.setup();
-    Gestao.roleTypes.setup();
-    Gestao.confirmModal.setup();
+
+    // PROTEÇÃO CONTRA ERROS DE MÓDULOS NÃO CARREGADOS
+    if (Gestao.userModal && typeof Gestao.userModal.setup === 'function') {
+      Gestao.userModal.setup();
+    } else {
+      console.warn('[Gestão] userModal não carregado corretamente.');
+    }
+
+    if (Gestao.roleTypes && typeof Gestao.roleTypes.setup === 'function') {
+      Gestao.roleTypes.setup();
+    } else {
+      console.warn('[Gestão] roleTypes não carregado corretamente.');
+    }
+
+    if (Gestao.confirmModal && typeof Gestao.confirmModal.setup === 'function') {
+      Gestao.confirmModal.setup();
+    } else {
+      console.warn('[Gestão] confirmModal não carregado corretamente.');
+    }
 
     /* GUARD 2: sessão válida */
     const session = await Auth.requireSession();
@@ -69,9 +85,14 @@
     applyPermissionsToUI();
     watchAuthChanges();
 
-    await Promise.all([
-      Gestao.members.load(),
-      Gestao.roleTypes.load()
-    ]);
+    // Carrega a lista de usuários e perfis (também protegido)
+    try {
+      await Promise.all([
+        Gestao.members && typeof Gestao.members.load === 'function' ? Gestao.members.load() : Promise.resolve(),
+        Gestao.roleTypes && typeof Gestao.roleTypes.load === 'function' ? Gestao.roleTypes.load() : Promise.resolve()
+      ]);
+    } catch (err) {
+      console.error('[Gestão] Erro ao carregar dados iniciais:', err);
+    }
   }
 })();

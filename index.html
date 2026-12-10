@@ -8,8 +8,6 @@
 
   <script src="js/theme.js"></script>
 
-  <meta name="description" content="Acesse o painel do DEV HUB." />
-
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -22,7 +20,6 @@
 <body class="login-page">
 
   <main class="login">
-
     <section class="login__panel">
       <div class="login__panel-inner">
 
@@ -31,7 +28,7 @@
           <p class="login__subtitle">Acesse sua conta para continuar.</p>
         </header>
 
-        <form id="login-form" class="login__form" novalidate autocomplete="on">
+        <form id="login-form" class="login__form" novalidate>
 
           <div id="login-fields">
 
@@ -49,35 +46,39 @@
                   maxlength="50"
                 />
               </div>
-              <p class="field__hint">Opcional. Use apenas se sua empresa exigir.</p>
             </div>
 
-            <!-- E-mail -->
+            <!-- Login de 5 dígitos -->
             <div class="field">
-              <label for="email">E-MAIL</label>
+              <label for="login-code">LOGIN DE 5 DÍGITOS</label>
               <div class="field__control">
                 <input
-                  type="email"
-                  id="email"
-                  name="email"
+                  type="text"
+                  id="login-code"
+                  name="login_code"
+                  inputmode="numeric"
+                  pattern="[0-9]*"
+                  maxlength="5"
+                  placeholder="00000"
                   autocomplete="username"
-                  placeholder="Digite seu e-mail"
-                  spellcheck="false"
                   required
                 />
               </div>
             </div>
 
-            <!-- Senha -->
+            <!-- Senha Numérica (PIN) -->
             <div class="field">
-              <label for="password">SENHA</label>
+              <label for="password">SENHA (PIN)</label>
               <div class="field__control">
                 <input
                   type="password"
                   id="password"
                   name="password"
+                  inputmode="numeric"
+                  pattern="[0-9]*"
+                  maxlength="6"
+                  placeholder="******"
                   autocomplete="current-password"
-                  placeholder="Digite sua senha"
                   required
                 />
                 <button
@@ -102,20 +103,6 @@
 
           </div>
 
-          <!-- PICKER DE EMPRESA -->
-          <div id="company-picker" hidden>
-            <div class="field">
-              <label for="company-select">ESCOLHA A EMPRESA</label>
-              <div class="field__control">
-                <select id="company-select" class="login__select"></select>
-              </div>
-              <p class="field__hint">Sua conta tem acesso a mais de uma empresa.</p>
-            </div>
-            <button type="button" class="btn btn--ghost btn--block" id="back-to-login" hidden>
-              ← Voltar
-            </button>
-          </div>
-
           <p id="login-feedback" class="feedback" role="alert" aria-live="polite" hidden></p>
 
           <button type="submit" class="btn btn--primary btn--block" id="login-submit">
@@ -128,8 +115,6 @@
         <footer class="login__footer">
           <p>
             <a href="recuperar-senha.html">Esqueceu a senha?</a>
-            <span aria-hidden="true"> · </span>
-            <a href="cadastro.html">Cadastre-se</a>
           </p>
         </footer>
 
@@ -137,14 +122,8 @@
     </section>
 
     <section class="login__aside">
-      <img
-        src="img/logo-menor.jpeg"
-        alt=""
-        class="login__aside-img"
-        aria-hidden="true"
-      />
+      <img src="img/logo-menor.jpeg" alt="" class="login__aside-img" aria-hidden="true" />
     </section>
-
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

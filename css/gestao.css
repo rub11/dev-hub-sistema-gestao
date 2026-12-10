@@ -483,3 +483,209 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* =========================================================
+   CORREÇÃO DE LAYOUT - MODAL TIPOS DE PERFIL
+   ========================================================= */
+
+/* Organiza os campos do formulário (Nome, Base, Slug) */
+.role-type-form .form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.role-type-form .form-grid .field:last-child {
+  grid-column: span 2;
+}
+
+/* Botão de adicionar alinhado à direita */
+.role-type-form .role-type-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Lista de perfis abaixo */
+.role-types-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* Card de cada perfil (Líder, Encarregado...) */
+.role-type-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.role-type-item__info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.role-type-item__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.role-type-item__meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.role-type-item__actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* =========================================================
+   CORREÇÃO DEFINITIVA DO MODAL DE TIPOS DE PERFIL
+   ========================================================= */
+
+/* 1. Empilha tudo verticalmente dentro do modal */
+#role-types-modal .modal__body {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 20px !important;
+}
+
+/* 2. O formulário precisa ocupar 100% e empilhar os itens */
+#role-types-modal .role-type-form {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+  width: 100% !important;
+}
+
+/* 3. Grid para os dois primeiros campos (Nome e Permissão) ficarem lado a lado */
+#role-types-modal .role-type-form .form-grid {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 16px !important;
+  width: 100% !important;
+}
+
+/* 4. Garante que inputs e selects ocupem 100% do espaço */
+#role-types-modal .field {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  width: 100% !important;
+}
+
+#role-types-modal .field input,
+#role-types-modal .field select {
+  width: 100% !important;
+  height: 42px !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--border-strong) !important;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  box-sizing: border-box !important;
+}
+
+/* 5. Alinhamento dos botões (Adicionar / Cancelar edição) jogando para a direita */
+#role-types-modal .role-type-form__actions {
+  display: flex !important;
+  justify-content: flex-end !important;
+  gap: 12px !important;
+  width: 100% !important;
+  margin-top: 8px !important;
+  padding-bottom: 20px !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+
+/* 6. A lista de perfis precisa ocupar a largura toda e rolar internamente */
+#role-types-modal .role-types-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  width: 100% !important;
+  max-height: 250px !important;
+  overflow-y: auto !important;
+  padding-right: 4px !important;
+}
+
+/* 7. Card individual de cada perfil criado */
+#role-types-modal .role-type-item {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  width: 100% !important;
+  padding: 12px 16px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 8px !important;
+  box-sizing: border-box !important;
+}
+
+#role-types-modal .role-type-item__info {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+}
+
+#role-types-modal .role-type-item__name {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: var(--text) !important;
+}
+
+#role-types-modal .role-type-item__meta {
+  font-size: 12px !important;
+  color: var(--text-muted) !important;
+}
+
+#role-types-modal .role-type-item__actions {
+  display: flex !important;
+  gap: 8px !important;
+}
+
+/* =========================================================
+   ESTILO DO DROPDOWN DE PERFIL (TENTAR REMOVER O AZUL NATIVO)
+   ========================================================= */
+
+/* Força o tema escuro no select */
+#user-form-role {
+  color-scheme: dark !important;
+  accent-color: var(--accent, #f97316) !important; /* Tenta mudar a cor de destaque pro laranja */
+  background-color: var(--surface) !important;
+  color: var(--text) !important;
+}
+
+/* Estiliza os itens do dropdown */
+#user-form-role option {
+  background-color: #151b23 !important; /* Fundo escuro igual ao do seu sistema */
+  color: #e6eaf2 !important;
+  padding: 10px !important;
+  font-size: 14px !important;
+}
+
+/* Tenta forçar o laranja no item selecionado */
+#user-form-role option:checked {
+  background-color: #f97316 !important; /* Laranja */
+  color: #ffffff !important;
+  font-weight: bold;
+}
+
+/* Hover nos itens (efeito ao passar o mouse) - Funciona no Firefox e Mac */
+#user-form-role option:hover {
+  background-color: #2a3441 !important;
+}
