@@ -41,27 +41,47 @@
   <div class="app__body">
 
     <header class="topbar">
-      <button type="button" class="icon-btn menu-toggle" id="menu-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17" /></svg>
+      <button type="button" class="icon-btn menu-toggle" id="menu-toggle"
+              aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+             stroke-linecap="round" aria-hidden="true"><path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17" /></svg>
       </button>
+
       <span class="topbar__brand">DEV HUB</span>
+
       <div class="topbar__actions">
-        <button type="button" class="icon-btn" id="notifications-btn" aria-label="Notificações" title="Em breve" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5" /><path d="M13.7 20.5a2 2 0 0 1-3.4 0" /></svg>
+        <button type="button" class="icon-btn" id="notifications-btn"
+                aria-label="Notificações" title="Em breve" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5" />
+            <path d="M13.7 20.5a2 2 0 0 1-3.4 0" />
+          </svg>
         </button>
+
         <div class="user-menu">
-          <button type="button" class="user-menu__trigger" id="user-menu-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="user-menu-panel">
+          <button type="button" class="user-menu__trigger" id="user-menu-trigger"
+                  aria-haspopup="true" aria-expanded="false" aria-controls="user-menu-panel">
             <span class="avatar" id="user-avatar" aria-hidden="true">–</span>
             <span class="user-menu__meta">
               <span class="user-menu__name" id="user-name">Carregando…</span>
               <span class="user-menu__role" id="user-role"></span>
             </span>
-            <svg class="user-menu__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            <svg class="user-menu__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
           </button>
+
           <div class="user-menu__panel" id="user-menu-panel" role="menu" hidden>
+            <button type="button" class="menu-item" role="menuitem" aria-disabled="true">
+              Perfil <span class="menu-item__tag">Em breve</span>
+            </button>
             <a class="menu-item" role="menuitem" href="configuracoes.html">Configurações</a>
             <div class="menu-item__sep" role="separator"></div>
-            <button type="button" class="menu-item menu-item--danger" role="menuitem" data-action="logout">Sair</button>
+            <button type="button" class="menu-item menu-item--danger" role="menuitem" data-action="logout">
+              Sair
+            </button>
           </div>
         </div>
       </div>
@@ -72,9 +92,10 @@
       <div id="global-alert" class="alert" role="alert" hidden></div>
 
       <!-- =====================================================
-           VIEW: LISTA DE VENDAS
+           VIEW: LISTA DE VENDAS (TELA PRINCIPAL LIMPA)
            ===================================================== -->
       <div id="view-list">
+
         <div class="page-head--with-action">
           <div>
             <p class="page-head__eyebrow">
@@ -84,81 +105,46 @@
             <h1 class="page-head__title">Vendas</h1>
             <p class="page-head__sub">Acompanhe as vendas realizadas.</p>
           </div>
+
           <div class="page-head__actions">
             <button type="button" class="btn btn--primary" id="new-sale-btn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:16px;height:16px"><path d="M12 5v14M5 12h14" /></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                   style="width:16px;height:16px"><path d="M12 5v14M5 12h14" /></svg>
               <span>Nova venda</span>
             </button>
           </div>
         </div>
 
         <section class="panel" aria-labelledby="sales-title">
-          <div class="panel__head toolbar">
+          
+          <div class="panel__head toolbar" style="display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; gap: 16px;">
             <div class="toolbar__info">
-              <h2 class="panel__title" id="sales-title">Lista de vendas</h2>
-              <p class="panel__sub" id="sales-count">Carregando…</p>
+              <h2 class="panel__title" id="sales-title" style="margin: 0; font-size: 16px;">Lista de vendas</h2>
+              <p class="panel__sub" style="margin: 4px 0 0; font-size: 13px;">Acesse o painel para visualizar, filtrar e gerenciar.</p>
             </div>
             
-            <div class="toolbar__actions">
-              <div class="search-box">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                <input type="text" id="search-input" placeholder="Nome, CPF ou Nº..." autocomplete="off" />
-              </div>
-              <select id="filter-status" class="vf-select">
-                <option value="todos">Todos os status</option>
-                <option value="ativas">Ativas</option>
-                <option value="concluidas">Concluídas</option>
-                <option value="pendentes">Crédito Pendente</option>
-                <option value="rejeitadas">Rejeitadas</option>
-              </select>
-              <select id="filter-pagamento" class="vf-select">
-                <option value="todos">Pagamento</option>
-                <option value="cash">Dinheiro</option>
-                <option value="pix">Pix</option>
-                <option value="credit_card">Cartão Crédito</option>
-                <option value="debit_card">Cartão Débito</option>
-                <option value="boleto">Boleto</option>
-              </select>
-              <select id="filter-vendedor" class="vf-select">
-                <option value="todos">Vendedor</option>
-              </select>
-              <input type="date" id="filter-data-inicio" class="vf-input-date" title="Data Inicial">
-              <input type="date" id="filter-data-fim" class="vf-input-date" title="Data Final">
+            <div class="page-head__actions">
+              <button type="button" class="btn btn--primary" id="open-filter-btn" style="display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 20px; background: var(--accent); color: #fff; border: none;">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 6h16M7 12h10M10 18h4"/>
+                </svg>
+                <span>Ver Vendas e Filtrar</span>
+              </button>
             </div>
           </div>
-
-          <div id="sales-loading" class="state-block">
-            <span class="spinner" aria-hidden="true"></span>
-            <p>Carregando vendas...</p>
-          </div>
-
-          <div id="sales-empty" class="state-block" hidden>
-            <div class="state-block__icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M2.5 3.5h2.3l2.3 11.6a1.8 1.8 0 0 0 1.8 1.4h8.8a1.8 1.8 0 0 0 1.8-1.4L21 7.5H6" /></svg>
+          
+          <!-- Aviso na tela principal -->
+          <div class="state-block" style="padding: 80px 20px;">
+            <div class="state-block__icon" aria-hidden="true" style="color: var(--text-muted);">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width: 48px; height: 48px;">
+                <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+              </svg>
             </div>
-            <h3 id="sales-empty-title">Nenhuma venda registrada ainda.</h3>
-            <p id="sales-empty-text">Comece registrando sua primeira venda.</p>
-            <button type="button" class="btn btn--primary" id="empty-new-btn">Criar primeira venda</button>
+            <h3 style="font-size: 18px; font-weight: 600; color: var(--text); margin-top: 16px;">Painel de Vendas</h3>
+            <p style="color: var(--text-muted); font-size: 14px; max-width: 400px; margin: 8px auto 0;">Clique no botão acima para abrir o painel com os filtros e a lista completa de vendas.</p>
           </div>
 
-          <div class="table-wrap" id="sales-table-wrap" hidden>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Nº</th>
-                  <th scope="col">Cliente</th>
-                  <th scope="col">Data</th>
-                  <th scope="col" class="cell--num">Total</th>
-                  <th scope="col">Pagamento</th>
-                  <th scope="col">Forma</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Criada por</th>
-                  <th scope="col" class="cell--center">Ações</th>
-                </tr>
-              </thead>
-              <tbody id="sales-body"></tbody>
-            </table>
-          </div>
         </section>
       </div>
 
@@ -168,9 +154,12 @@
       <div id="view-form" hidden>
         <div class="page-head--with-back">
           <button type="button" class="btn btn--back" id="back-to-list">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:16px;height:16px"><path d="m15 18-6-6 6-6" /></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                 style="width:16px;height:16px"><path d="m15 18-6-6 6-6" /></svg>
             <span>Voltar</span>
           </button>
+
           <div>
             <h1 class="page-head__title">Nova venda</h1>
             <p class="page-head__sub">Selecione o cliente, adicione produtos e finalize.</p>
@@ -178,13 +167,22 @@
         </div>
 
         <form id="sale-form" class="sale-form" novalidate>
+
           <div class="sale-form__main">
+
+            <!-- ---------- CLIENTE / PARCEIRO ---------- -->
             <section class="card">
               <header class="card__head"><h2 class="card__title">Cliente / Parceiro</h2></header>
               <div class="card__body">
                 <div class="field">
-                  <div class="field__label-row"><label>Selecione o cliente</label></div>
-                  <select id="sale-customer" hidden><option value="">Cliente não informado</option></select>
+                  <div class="field__label-row">
+                    <label>Selecione o cliente</label>
+                  </div>
+                  
+                  <select id="sale-customer" hidden>
+                    <option value="">Cliente não informado</option>
+                  </select>
+
                   <button type="button" id="open-customer-picker" class="customer-picker-trigger">
                     <div class="customer-picker-trigger__left">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -192,80 +190,148 @@
                     </div>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;"><path d="m6 9 6 6 6-6"/></svg>
                   </button>
+
                 </div>
               </div>
             </section>
 
+            <!-- ---------- BUSCAR PRODUTO ---------- -->
             <section class="card">
               <header class="card__head"><h2 class="card__title">Adicionar produto</h2></header>
+
               <div class="card__body">
+
                 <div class="product-search" id="product-search-wrap">
                   <label for="open-product-picker" class="field__label">Buscar produto</label>
+
                   <div style="display:flex; gap:8px; align-items:stretch;">
+
                     <button type="button" id="open-product-picker" class="product-picker-btn">
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
+                           stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+                           stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="m20 20-3.5-3.5" />
+                      </svg>
                       <span>Buscar por nome, código ou código de barras…</span>
                     </button>
-                    <button type="button" id="scanner-mode-btn" class="btn btn--ghost" title="Escanear código de barras" style="white-space:nowrap; display:inline-flex; align-items:center; gap:6px; padding:0 16px;">
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M11 8v8M15 8v8"/></svg>
+
+                    <button type="button" id="scanner-mode-btn" class="btn btn--ghost"
+                            title="Escanear código de barras"
+                            style="white-space:nowrap; display:inline-flex; align-items:center; gap:6px; padding:0 16px;">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
+                           stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                           stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+                        <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+                        <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+                        <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+                        <path d="M7 8v8M11 8v8M15 8v8"/>
+                      </svg>
                       <span>Scanner</span>
                     </button>
+
                   </div>
-                  <p class="field__hint">Clique em buscar para ver os produtos disponíveis.</p>
-                  <input type="text" id="product-search-input" hidden autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="product-suggestions" aria-expanded="false" />
-                  <button type="button" class="product-search__clear" id="product-search-clear" aria-label="Limpar busca" hidden>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+
+                  <p class="field__hint">
+                    Clique em buscar para ver os produtos disponíveis.
+                  </p>
+
+                  <input type="text" id="product-search-input" hidden
+                         autocomplete="off" spellcheck="false"
+                         aria-autocomplete="list"
+                         aria-controls="product-suggestions"
+                         aria-expanded="false" />
+
+                  <button type="button" class="product-search__clear" id="product-search-clear"
+                          aria-label="Limpar busca" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
                   </button>
-                  <ul class="product-suggestions" id="product-suggestions" role="listbox" hidden></ul>
+
+                  <ul class="product-suggestions" id="product-suggestions"
+                      role="listbox" hidden></ul>
                 </div>
 
                 <div class="product-pick" id="product-pick" hidden>
                   <div class="product-pick__media">
                     <img id="product-pick-image" alt="" />
                     <div class="product-pick__placeholder" id="product-pick-placeholder" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m21 8-9-5-9 5v8l9 5 9-5z" /><path d="m3 8 9 5 9-5" /><path d="M12 21v-8" /></svg>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                           stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m21 8-9-5-9 5v8l9 5 9-5z" />
+                        <path d="m3 8 9 5 9-5" />
+                        <path d="M12 21v-8" />
+                      </svg>
                     </div>
                   </div>
+
                   <div class="product-pick__body">
                     <div class="product-pick__head">
                       <h3 class="product-pick__name" id="product-pick-name">—</h3>
-                      <button type="button" class="product-pick__close" id="product-pick-close" aria-label="Fechar pré-visualização">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                      <button type="button" class="product-pick__close" id="product-pick-close"
+                              aria-label="Fechar pré-visualização">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" aria-hidden="true">
+                          <path d="M6 6l12 12M18 6L6 18" />
+                        </svg>
                       </button>
                     </div>
+
                     <p class="product-pick__desc" id="product-pick-desc">—</p>
+
                     <div class="product-pick__meta">
                       <span><strong>Preço:</strong> <span id="product-pick-price">R$ 0,00</span></span>
                       <span><strong>Estoque:</strong> <span id="product-pick-stock">0</span></span>
                       <span><strong>Código:</strong> <span id="product-pick-code">—</span></span>
                       <span><strong>Barras:</strong> <span id="product-pick-barcode">—</span></span>
                     </div>
+
                     <p class="product-pick__warn" id="product-pick-warn" hidden></p>
+
                     <div class="product-pick__actions">
                       <div class="field">
                         <label for="product-pick-qty">Quantidade</label>
                         <div class="qty-stepper">
-                          <button type="button" class="qty-stepper__btn" data-step="-1" aria-label="Diminuir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+                          <button type="button" class="qty-stepper__btn" data-step="-1" aria-label="Diminuir">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>
+                          </button>
                           <input type="number" id="product-pick-qty" value="1" min="1" step="1" inputmode="numeric" />
-                          <button type="button" class="qty-stepper__btn" data-step="1" aria-label="Aumentar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+                          <button type="button" class="qty-stepper__btn" data-step="1" aria-label="Aumentar">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                          </button>
                         </div>
                       </div>
+
                       <button type="button" class="btn btn--primary" id="product-pick-add">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:16px;height:16px"><path d="M12 5v14M5 12h14" /></svg>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                             style="width:16px;height:16px">
+                          <path d="M12 5v14M5 12h14" />
+                        </svg>
                         <span>Adicionar à venda</span>
                       </button>
                     </div>
                   </div>
                 </div>
+
               </div>
             </section>
 
+            <!-- ---------- CARRINHO ---------- -->
             <section class="card">
               <header class="card__head"><h2 class="card__title">Produtos da venda</h2></header>
+
               <div class="card__body card__body--flush">
-                <div id="cart-empty" class="state-block state-block--compact"><p>Nenhum produto adicionado.</p></div>
+                <div id="cart-empty" class="state-block state-block--compact">
+                  <p>Nenhum produto adicionado.</p>
+                </div>
+
                 <div class="table-wrap" id="cart-wrap" hidden>
                   <table class="cart-table">
+                    <caption class="sr-only">Produtos adicionados</caption>
                     <thead>
                       <tr>
                         <th scope="col">Produto</th>
@@ -282,15 +348,18 @@
             </section>
           </div>
 
+          <!-- ---------- RESUMO ---------- -->
           <aside class="sale-form__side">
             <section class="card card--sticky">
               <header class="card__head"><h2 class="card__title">Resumo</h2></header>
+
               <div class="card__body">
                 <div class="totals">
                   <div class="totals__row">
                     <span class="totals__label">Subtotal</span>
                     <span class="totals__value" id="total-subtotal">R$ 0,00</span>
                   </div>
+
                   <div class="totals__row totals__row--field">
                     <label for="sale-discount" class="totals__label">Desconto (R$)</label>
                     <input type="number" id="sale-discount" value="0" min="0" step="0.01" inputmode="decimal" />
@@ -299,19 +368,24 @@
                     <label for="sale-discount-pct" class="totals__label">Desconto (%)</label>
                     <input type="number" id="sale-discount-pct" value="0" min="0" max="100" step="0.01" inputmode="decimal" />
                   </div>
+
                   <div class="totals__sep" role="presentation"></div>
+
                   <div class="totals__row totals__row--grand">
                     <span class="totals__label">Total</span>
                     <span class="totals__value totals__value--grand" id="total-total">R$ 0,00</span>
                   </div>
+
                   <div class="totals__row totals__row--field">
                     <label for="sale-deposit" class="totals__label">Valor pago (R$)</label>
                     <input type="number" id="sale-deposit" value="0" min="0" step="0.01" inputmode="decimal" />
                   </div>
+
                   <div class="totals__row totals__row--field" id="deposit-method-row" hidden>
                     <label for="sale-deposit-method" class="totals__label">Forma do sinal</label>
                     <select id="sale-deposit-method" class="totals-input"></select>
                   </div>
+
                   <div class="totals__row totals__row--balance" id="totals-balance-row" hidden>
                     <span class="totals__label">Saldo a receber</span>
                     <span class="totals__value totals__value--balance" id="total-balance">R$ 0,00</span>
@@ -322,11 +396,16 @@
                   <div class="field__label-row">
                     <label>Formas de pagamento <span class="required-star">*</span></label>
                     <button type="button" class="btn btn--ghost btn--xs" id="add-payment-btn">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 5v14M5 12h14"/>
+                      </svg>
                       <span>Adicionar forma</span>
                     </button>
                   </div>
+
                   <div class="payments-list" id="payments-list"></div>
+
                   <div class="payments-summary" id="payments-summary">
                     <div class="payments-summary__row">
                       <span>Total da venda</span>
@@ -341,7 +420,10 @@
                       <strong id="payments-balance">R$ 0,00</strong>
                     </div>
                   </div>
-                  <p class="field__hint" id="payment-warn" hidden>Aloque o valor total entre as formas de pagamento.</p>
+
+                  <p class="field__hint" id="payment-warn" hidden>
+                    Aloque o valor total entre as formas de pagamento.
+                  </p>
                 </div>
 
                 <div class="field">
@@ -352,7 +434,10 @@
                 <div class="field" id="no-stock-field">
                   <label class="checkbox checkbox--alert">
                     <input type="checkbox" id="sale-no-stock" />
-                    <span class="checkbox__box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+                    <span class="checkbox__box" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
+                           stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                    </span>
                     <span class="checkbox__text">
                       <strong>Vender sem estoque</strong>
                       <small>A venda ficará pendente de aprovação do gestor.</small>
@@ -360,7 +445,8 @@
                   </label>
                 </div>
 
-                <p id="sale-form-feedback" class="feedback feedback--error" role="alert" aria-live="polite" hidden></p>
+                <p id="sale-form-feedback" class="feedback feedback--error"
+                   role="alert" aria-live="polite" hidden></p>
 
                 <div class="sale-form__actions">
                   <button type="button" class="btn btn--ghost" id="cancel-sale">Cancelar</button>
@@ -381,28 +467,70 @@
   <!-- ================= MODAL: NOVO PARCEIRO ================= -->
   <div class="modal" id="customer-modal" hidden>
     <div class="modal__backdrop" data-close-customer></div>
-    <div class="modal__dialog modal__dialog--md" role="dialog" aria-modal="true" aria-labelledby="customer-modal-title">
+    <div class="modal__dialog modal__dialog--md" role="dialog" aria-modal="true"
+         aria-labelledby="customer-modal-title">
       <header class="modal__head">
         <h2 class="modal__title" id="customer-modal-title">Novo parceiro</h2>
         <button type="button" class="icon-btn modal__close" aria-label="Fechar" data-close-customer>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+               stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </header>
+
       <form id="customer-form" class="modal__body" novalidate>
-        <p class="prm-hint" style="margin:0;">O parceiro será salvo no cadastro de clientes e já ficará selecionado nesta venda.</p>
-        <div class="field"><label for="customer-name">Nome / Razão social *</label><input type="text" id="customer-name" required maxlength="120" placeholder="Ex.: João da Silva" autocomplete="off" /></div>
-        <div class="field-row">
-          <div class="field"><label for="customer-type">Tipo</label><select id="customer-type"><option value="PF">Pessoa Física</option><option value="PJ">Pessoa Jurídica</option></select></div>
-          <div class="field"><label for="customer-document">CPF / CNPJ</label><input type="text" id="customer-document" maxlength="20" placeholder="000.000.000-00" autocomplete="off" /></div>
+        <p class="prm-hint" style="margin:0;">
+          O parceiro será salvo no cadastro de clientes e já ficará selecionado nesta venda.
+        </p>
+
+        <div class="field">
+          <label for="customer-name">Nome / Razão social *</label>
+          <input type="text" id="customer-name" required maxlength="120"
+                 placeholder="Ex.: João da Silva" autocomplete="off" />
         </div>
+
         <div class="field-row">
-          <div class="field"><label for="customer-phone">Telefone / WhatsApp</label><input type="tel" id="customer-phone" maxlength="20" placeholder="(00) 00000-0000" autocomplete="off" /></div>
-          <div class="field"><label for="customer-email">E-mail</label><input type="email" id="customer-email" maxlength="120" placeholder="cliente@email.com" autocomplete="off" /></div>
+          <div class="field">
+            <label for="customer-type">Tipo</label>
+            <select id="customer-type">
+              <option value="PF">Pessoa Física</option>
+              <option value="PJ">Pessoa Jurídica</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="customer-document">CPF / CNPJ</label>
+            <input type="text" id="customer-document" maxlength="20"
+                   placeholder="000.000.000-00" autocomplete="off" />
+          </div>
         </div>
-        <div class="field"><label for="customer-address">Endereço</label><input type="text" id="customer-address" maxlength="200" placeholder="Rua, número, bairro, cidade/UF" autocomplete="off" /></div>
-        <div class="field"><label for="customer-notes">Observações</label><textarea id="customer-notes" rows="2" maxlength="300"></textarea></div>
-        <p id="customer-feedback" class="feedback feedback--error" role="alert" aria-live="polite" hidden></p>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="customer-phone">Telefone / WhatsApp</label>
+            <input type="tel" id="customer-phone" maxlength="20"
+                   placeholder="(00) 00000-0000" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="customer-email">E-mail</label>
+            <input type="email" id="customer-email" maxlength="120"
+                   placeholder="cliente@email.com" autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="customer-address">Endereço</label>
+          <input type="text" id="customer-address" maxlength="200"
+                 placeholder="Rua, número, bairro, cidade/UF" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label for="customer-notes">Observações</label>
+          <textarea id="customer-notes" rows="2" maxlength="300"></textarea>
+        </div>
+
+        <p id="customer-feedback" class="feedback feedback--error"
+           role="alert" aria-live="polite" hidden></p>
       </form>
+
       <footer class="modal__foot">
         <button type="button" class="btn btn--ghost" data-close-customer>Cancelar</button>
         <button type="submit" form="customer-form" class="btn btn--primary" id="customer-save-btn">
@@ -417,19 +545,23 @@
   <div class="modal" id="customer-picker-modal" hidden>
     <div class="modal__backdrop" data-close-picker></div>
     <div class="modal__dialog modal__dialog--md" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+      
       <header class="modal__head">
         <h2 class="modal__title" id="picker-title">Buscar Cliente / Parceiro</h2>
         <button type="button" class="icon-btn modal__close" aria-label="Fechar" data-close-picker>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </header>
+
       <div class="modal__body" style="padding-top: 10px;">
         <div class="customer-search-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input type="text" id="customer-search-input" placeholder="Pesquisar por nome, CPF/CNPJ, e-mail ou telefone..." autocomplete="off" />
         </div>
+
         <div class="customer-list" id="customer-list"></div>
       </div>
+
       <footer class="modal__foot" style="justify-content: space-between;">
         <p style="margin:0; font-size:12.5px; color:var(--text-muted)">Não achou quem procurava?</p>
         <button type="button" class="btn btn--primary" id="customer-picker-new-btn">
@@ -437,6 +569,146 @@
           <span>Cadastrar novo parceiro</span>
         </button>
       </footer>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: CONFERÊNCIA ================= -->
+  <div class="modal" id="conference-modal" hidden>
+    <div class="modal__backdrop" id="conf-backdrop"></div>
+    <div class="modal__dialog modal__dialog--md" role="dialog" aria-modal="true" aria-labelledby="conf-title" style="max-width: 580px; display: flex; flex-direction: column; max-height: 90vh;">
+      <div id="conf-body" style="width: 100%; overflow-y: auto; flex: 1;"></div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: SUCESSO DA VENDA ================= -->
+  <div class="modal" id="success-modal" hidden>
+    <div class="modal__backdrop" id="success-backdrop"></div>
+    <div class="modal__dialog modal__dialog--sm" role="dialog" aria-modal="true" style="text-align: center;">
+      <div class="modal__body" style="padding: 32px;">
+        <div style="width: 64px; height: 64px; background: var(--success-soft); border-radius: 50%; display: grid; place-items: center; margin: 0 auto 16px; color: var(--success);">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        </div>
+        <h2 style="font-size: 20px; font-weight: 700; margin-bottom: 4px; color: var(--text);">Venda Finalizada!</h2>
+        <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 24px;">A venda foi registrada no sistema.</p>
+        
+        <div id="success-summary-box" style="background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 24px; text-align: left;">
+          <div style="display: flex; justify-content: space-between; font-size: 14px; color: var(--text-soft); margin-bottom: 8px;">
+            <span>Total da Venda</span>
+            <strong id="success-total" style="color: var(--text);">R$ 0,00</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 14px; color: var(--text-soft); margin-bottom: 16px;">
+            <span>Valor Recebido</span>
+            <strong id="success-received" style="color: var(--text);">R$ 0,00</strong>
+          </div>
+          
+          <div id="success-change-block" style="display: none; border-top: 1px dashed var(--border); padding-top: 16px; text-align: center;">
+            <span style="display: block; font-size: 12px; font-weight: 700; color: var(--success); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;">Troco a Devolver</span>
+            <div id="success-change-value" style="font-size: 36px; font-weight: 800; color: var(--success); line-height: 1;">R$ 0,00</div>
+          </div>
+        </div>
+        
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <button type="button" class="btn btn--primary" id="btn-print-now" style="height: 48px; font-size: 15px;">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            Imprimir Comprovante
+          </button>
+          <button type="button" class="btn btn--ghost" id="btn-close-success" style="height: 48px; font-size: 15px;">
+            Concluir e Fechar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: PAINEL DE VENDAS E FILTROS ================= -->
+  <div class="modal" id="filter-modal" hidden>
+    <div class="modal__backdrop" data-close-filter></div>
+    
+    <div class="modal__dialog modal__dialog--lg" role="dialog" aria-modal="true" aria-labelledby="filter-title" style="max-width: 1400px; width: 98vw; display: flex; flex-direction: column; max-height: 92vh;">
+      
+      <header class="modal__head" style="flex-shrink: 0;">
+        <h2 class="modal__title" id="filter-title">Painel de Vendas</h2>
+        <button type="button" class="icon-btn modal__close" aria-label="Fechar" data-close-filter>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </header>
+
+      <div class="modal__body" style="flex: 1; overflow: hidden; display: flex; flex-direction: column; padding: 0;">
+        
+        <div class="filter-header">
+          <div class="field">
+            <label for="search-input" style="display:block; margin-bottom:8px; font-size:12px; font-weight:600; color:var(--text-muted);">Buscar por Nome, CPF ou Nº</label>
+            <input type="text" id="search-input" placeholder="Digite para buscar..." autocomplete="off" style="width: 100%; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);" />
+          </div>
+
+          <div class="field">
+            <label for="filter-status" style="display:block; margin-bottom:8px; font-size:12px; font-weight:600; color:var(--text-muted);">Status</label>
+            <select id="filter-status" class="vf-select" style="width: 100%; height: 40px;">
+              <option value="todos">Todos os status</option>
+              <option value="ativas">Ativas</option>
+              <option value="concluidas">Concluídas</option>
+              <option value="pendentes">Crédito Pendente</option>
+              <option value="rejeitadas">Rejeitadas</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="filter-data-inicio" style="display:block; margin-bottom:8px; font-size:12px; font-weight:600; color:var(--text-muted);">Data Inicial</label>
+            <input type="date" id="filter-data-inicio" class="vf-input-date" style="width: 100%; height: 40px;">
+          </div>
+
+          <div class="field">
+            <label for="filter-data-fim" style="display:block; margin-bottom:8px; font-size:12px; font-weight:600; color:var(--text-muted);">Data Final</label>
+            <input type="date" id="filter-data-fim" class="vf-input-date" style="width: 100%; height: 40px;">
+          </div>
+        </div>
+
+        <div style="padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;">
+          <h3 style="margin: 0; font-size: 14px; color: var(--text);">Lista de Vendas</h3>
+          <p id="sales-count" style="margin: 0; font-size: 13px; color: var(--text-muted);">Carregando…</p>
+        </div>
+
+        <div class="table-responsive-wrap">
+          <div id="sales-loading" class="state-block" style="padding: 40px;">
+            <span class="spinner" aria-hidden="true"></span>
+            <p>Carregando vendas...</p>
+          </div>
+
+          <div id="sales-empty" class="state-block" style="padding: 40px;" hidden>
+            <h3 id="sales-empty-title">Nenhuma venda encontrada.</h3>
+            <p id="sales-empty-text">Ajuste os filtros acima para ver mais resultados.</p>
+          </div>
+
+          <div class="table-wrap" id="sales-table-wrap" hidden style="border-radius: 0;">
+            <table>
+              <caption class="sr-only">Lista de vendas registradas</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Nº</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Data</th>
+                  <th scope="col" class="cell--num">Total</th>
+                  <th scope="col">Pagamento</th>
+                  <th scope="col">Forma</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Criada por</th>
+                  <th scope="col" class="cell--center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="sales-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <footer class="modal__foot" style="justify-content: space-between; flex-shrink: 0; padding: 16px 24px; border-top: 1px solid var(--border); background: var(--surface);">
+        <button type="button" class="btn btn--ghost" id="clear-filters-btn">Limpar Filtros</button>
+        <div style="display: flex; gap: 12px;">
+          <button type="button" class="btn btn--ghost" data-close-filter>Fechar</button>
+          <button type="button" class="btn btn--primary" id="apply-filters-btn">Aplicar Filtros</button>
+        </div>
+      </footer>
+
     </div>
   </div>
 
@@ -454,16 +726,20 @@
         </button>
       </header>
       <div class="modal__body" id="detail-body">
-        <div class="state-block">
-          <span class="spinner" aria-hidden="true"></span>
-          <p>Carregando detalhes...</p>
-        </div>
+        <div class="state-block"><span class="spinner" aria-hidden="true"></span><p>Carregando detalhes...</p></div>
       </div>
-      <footer class="modal__foot">
-        <button type="button" class="btn btn--ghost" id="detail-audit-btn" style="margin-right: auto;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:16px;height:16px"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="m7 15 3.5-4 3 2.5L20 7" /></svg>
-          <span>Ver Histórico da Venda</span>
-        </button>
+      <footer class="modal__foot modal__foot--split">
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn--ghost" id="detail-audit-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="m7 15 3.5-4 3 2.5L20 7" /></svg>
+            <span>Histórico</span>
+          </button>
+          <button type="button" class="btn btn--ghost" id="detail-print-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span>Imprimir</span>
+          </button>
+        </div>
+        <button type="button" class="btn btn--primary" data-close-modal>Fechar</button>
       </footer>
     </div>
   </div>
@@ -479,10 +755,7 @@
         </button>
       </header>
       <div class="modal__body" id="audit-body">
-        <div class="state-block">
-          <span class="spinner" aria-hidden="true"></span>
-          <p>Carregando histórico...</p>
-        </div>
+        <div class="state-block"><span class="spinner" aria-hidden="true"></span><p>Carregando histórico...</p></div>
       </div>
     </div>
   </div>
@@ -520,33 +793,38 @@
     </div>
   </div>
 
-  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
-
-
-    <!-- ================= MODAL: CONFERÊNCIA FINANCEIRA ================= -->
-  <div class="modal" id="conference-modal" hidden>
-    <div class="modal__backdrop" id="conf-close-backdrop"></div>
-    <div class="modal__dialog modal__dialog--sm" role="dialog" aria-modal="true" aria-labelledby="conf-title">
+  <!-- ================= MODAL: DETALHES DO ITEM DO CARRINHO ================= -->
+  <div class="modal" id="cart-item-modal" hidden>
+    <div class="modal__backdrop" data-close-cart-item></div>
+    <div class="modal__dialog modal__dialog--sm" role="dialog" aria-modal="true" aria-labelledby="cart-item-title">
       <header class="modal__head">
-        <h2 class="modal__title" id="conf-title">Conferência Financeira</h2>
-        <button type="button" class="icon-btn modal__close" id="btn-conf-back" aria-label="Fechar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        <h2 class="modal__title" id="cart-item-title">Detalhes do Produto</h2>
+        <button type="button" class="icon-btn modal__close" aria-label="Fechar" data-close-cart-item>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </header>
-
-      <div class="modal__body" id="conf-body" style="padding: 24px;">
-        <!-- Injetado via JS -->
+      <div class="modal__body">
+        <h3 id="ci-name" style="font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 4px;">Nome do Produto</h3>
+        <p id="ci-desc" style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px;">Descrição do produto</p>
+        <div style="background: var(--surface-2); border-radius: 12px; padding: 16px; margin-bottom: 20px;">
+          <div class="cart-item-detail-row"><span>Código Interno</span><strong id="ci-code">—</strong></div>
+          <div class="cart-item-detail-row"><span>Código de Barras (EAN)</span><strong id="ci-barcode">—</strong></div>
+          <div class="cart-item-detail-row"><span>Preço Unitário</span><strong id="ci-price">R$ 0,00</strong></div>
+          <div class="cart-item-detail-row"><span>Quantidade</span><strong id="ci-qty">0</strong></div>
+          <div class="cart-item-detail-row" style="border-bottom: none; padding-bottom: 0;"><span>Subtotal</span><strong id="ci-subtotal" style="color: var(--accent); font-size: 16px;">R$ 0,00</strong></div>
+        </div>
       </div>
-
-      <footer class="modal__foot">
-        <button type="button" class="btn btn--ghost" id="btn-conf-back-2">Voltar e Corrigir</button>
-        <button type="button" class="btn btn--success" id="btn-conf-confirm" style="background:var(--success); color:#fff; border:0;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M20 6 9 17l-5-5"/></svg>
-          <span>Confirmar e Finalizar</span>
+      <footer class="modal__foot" style="justify-content: space-between;">
+        <button type="button" class="btn btn--ghost" data-close-cart-item>Fechar</button>
+        <button type="button" class="btn btn--danger" id="btn-remove-cart-item" style="background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-border);">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px; margin-right: 6px;"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          Remover Item
         </button>
       </footer>
     </div>
   </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
   <!-- Scripts Base -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -582,30 +860,32 @@
   <script src="js/vendas/errors.js"></script>
   <script src="js/vendas/session.js"></script>
   <script src="js/vendas/list.js"></script>
-  <script src="js/vendas/modal-detail.js"></script>
   <script src="js/vendas/product-search.js"></script>
   <script src="js/vendas/product-picker.js"></script>
   <script src="js/vendas/stepper.js"></script>
   <script src="js/vendas/cart.js"></script>
   <script src="js/vendas/modal-password.js"></script>
   <script src="js/vendas/customer-modal.js"></script>
+  <script src="js/vendas/modal-detail.js"></script>
   <script src="js/vendas/modal-audit.js"></script>
   <script src="js/vendas/modal-approvals.js"></script>
   <script src="js/vendas/installments.js"></script>
-  
-  <!-- ATENÇÃO: ESTES SÃO OS SCRIPTS NOVOS -->
   <script src="js/vendas/payments.js"></script>
-  <script src="js/vendas/receipt.js"></script> <!-- OBRIGATÓRIO PARA IMPRIMIR -->
+  <script src="js/vendas/receipt.js"></script>
   
   <script src="js/vendas/form.js"></script>
   <script src="js/vendas/draft.js"></script>
   <script src="js/vendas/main.js"></script>
+  
+  <!-- Script do Filtro / Painel de Vendas -->
+  <script src="js/vendas/filtros.js"></script>
 
   <script src="js/scanner-modal.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <script>
     document.addEventListener('DOMContentLoaded', function() {
+      
       // === 1. CORREÇÃO DO NOME DO USUÁRIO ===
       try {
         const rawUser = sessionStorage.getItem('devhub_user');
@@ -613,6 +893,7 @@
           const user = JSON.parse(rawUser);
           const nameEl = document.getElementById('greeting-name');
           const roleEl = document.getElementById('greeting-role');
+          
           if (nameEl && user?.name) {
             let rawName = user.name.replace(/^Olá,?\s*/i, '').trim();
             let firstName = rawName.split(' ')[0];
@@ -633,15 +914,19 @@
         const titleEl = document.querySelector('.page-head__title');
         const subEl = document.querySelector('.page-head__sub');
         const submitBtnLabel = document.querySelector('#submit-sale-btn .btn__label');
+        
         if (titleEl) titleEl.textContent = 'Novo Orçamento';
         if (subEl) subEl.textContent = 'Selecione o cliente, adicione produtos e salve o orçamento.';
         if (submitBtnLabel) submitBtnLabel.textContent = 'Salvar Orçamento';
+
         const paymentsField = document.getElementById('payments-field');
         if (paymentsField) paymentsField.style.display = 'none';
+
         window.MODO_ORCAMENTO = true;
 
         const viewList = document.getElementById('view-list');
         const viewForm = document.getElementById('view-form');
+        
         if (viewList) viewList.hidden = true;
         if (viewForm) viewForm.hidden = false;
 
@@ -669,6 +954,7 @@
 
       if (backBtn) backBtn.addEventListener('click', voltarParaLista);
       if (cancelBtn) cancelBtn.addEventListener('click', voltarParaLista);
+
     });
   </script>
 
@@ -700,6 +986,7 @@
       function renderList(query) {
         const customers = window.DH && window.DH.state && window.DH.state.customers ? window.DH.state.customers : [];
         const q = query.toLowerCase().trim();
+        
         const filtered = customers.filter(c => {
           if (!q) return true;
           const name = (c.name || '').toLowerCase();
@@ -767,5 +1054,6 @@
       observer.observe(originalSelect, { childList: true, subtree: true });
     });
   </script>
+
 </body>
 </html>

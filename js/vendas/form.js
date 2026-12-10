@@ -7,9 +7,6 @@
 
   function els() { return formEls; }
 
-  /* =========================================================
-     SETUP
-     ========================================================= */
   function setupFormView() {
     const back = document.getElementById('back-to-list');
     const cancel = document.getElementById('cancel-sale');
@@ -55,9 +52,9 @@
     if (formEls.deposit) {
       formEls.deposit.addEventListener('input', () => {
         DH.cart.recalc();
-        if (formEls.depositMethodRow) {
+        if (DH.payments) {
           const val = utils.toNumber(formEls.deposit.value, 0);
-          formEls.depositMethodRow.hidden = val <= 0;
+          DH.payments.addPayment('cash', Math.max(0, val));
         }
       });
     }
@@ -102,9 +99,6 @@
     }, 100);
   }
 
-  /* =========================================================
-     FORMAS DE PAGAMENTO
-     ========================================================= */
   async function loadPaymentMethods() {
     const FALLBACK = [
       { code:'cash',          label:'Dinheiro',                 category:'cash',     active:true, discount_type:'none' },
@@ -129,14 +123,10 @@
       if (error) throw error;
 
       const rawData = (data && data.length > 0) ? data : FALLBACK;
-      
       const uniqueMethods = [];
       const seen = new Set();
       rawData.forEach(m => {
-        if (!seen.has(m.code)) {
-          seen.add(m.code);
-          uniqueMethods.push(m);
-        }
+        if (!seen.has(m.code)) { seen.add(m.code); uniqueMethods.push(m); }
       });
 
       state.paymentMethods = uniqueMethods;
@@ -162,9 +152,6 @@
 
   function applyMethodDiscount() { return; }
 
-  /* =========================================================
-     Habilita/desabilita botão Finalizar
-     ========================================================= */
   function refreshSubmitEnabled() {
     if (!formEls.submitBtn) return;
     if (state.submitting) return;
@@ -194,9 +181,6 @@
     if (isForm) window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
-  /* =========================================================
-     NOVA VENDA
-     ========================================================= */
   async function openFormView() {
     if (!state.perms.create) {
       DH.toast('Você não tem permissão para criar vendas.', 'error');
@@ -235,9 +219,6 @@
     refreshSubmitEnabled();
   }
 
-  /* =========================================================
-     NOVO ORÇAMENTO
-     ========================================================= */
   async function openNewQuote() {
     if (!state.perms.create) {
       DH.toast('Você não tem permissão para criar orçamentos.', 'error');
@@ -276,9 +257,6 @@
     refreshSubmitEnabled();
   }
 
-  /* =========================================================
-     EDITAR ORÇAMENTO
-     ========================================================= */
   async function openEditQuote(quoteId) {
     if (!state.perms.create) {
       DH.toast('Você não tem permissão para editar orçamentos.', 'error');
@@ -346,9 +324,6 @@
     }
   }
 
-  /* =========================================================
-     EDITAR VENDA / CORRIGIR
-     ========================================================= */
   async function openEditSale(sale) {
     if (!state.perms.edit) {
       DH.toast('Você não tem permissão para editar vendas.', 'error');
@@ -485,9 +460,6 @@
     refreshSubmitEnabled();
   }
 
-  /* =========================================================
-     MODOS
-     ========================================================= */
   function setFormMode(mode, sale) {
     state.formMode = mode;
     const title = document.querySelector('#view-form .page-head__title');
@@ -569,9 +541,6 @@
     }
   }
 
-  /* =========================================================
-     CARREGAR DADOS 
-     ========================================================= */
   async function loadFormData() {
     state.formDataLoaded = false;
     
@@ -631,9 +600,6 @@
     populateCustomerSelect();
   }
 
-  /* =========================================================
-     SUBMIT (Com Modal de Conferência)
-     ========================================================= */
   async function onSubmit(event) {
     event.preventDefault();
     if (state.submitting) return;
@@ -642,7 +608,6 @@
     const mode = state.formMode;
     const warnEl = document.getElementById('payment-warn');
 
-    // Validações básicas
     if (mode !== 'quote' && mode !== 'quote_edit') {
       const depositVal = formEls.deposit ? utils.toNumber(formEls.deposit.value, 0) : 0;
       const totalVal = DH.payments ? DH.payments.getTotal() : 0;
@@ -669,7 +634,6 @@
       return;
     }
 
-    // Validação de estoque
     for (let i = 0; i < state.cart.length; i += 1) {
       const item = state.cart[i];
       if (item.quantity <= 0) {
@@ -696,7 +660,6 @@
       }
     }
 
-    // Monta Payload
     const subtotal = utils.round2(state.cart.reduce((sum, item) =>
       sum + utils.toNumber(item.subtotal, 0), 0));
 
@@ -742,10 +705,8 @@
       change_amount: changeAmount
     };
 
-    // Orçamentos vão direto
     if (mode === 'quote' || mode === 'quote_edit') { await submitQuote(payload); return; }
 
-    // Edição/Correção pedem senha antes
     if (mode === 'correct') {
       const saleLabel = state.correctingSale ? utils.formatSaleNumber(state.correctingSale) : '#—';
       DH.modalPassword.request(
@@ -764,110 +725,176 @@
       return;
     }
 
-    // Nova venda: Abre o MODAL DE CONFERÊNCIA
     openConferenceModal(payload);
   }
 
-  /* =========================================================
-     MODAL DE CONFERÊNCIA FINANCEIRA
-     ========================================================= */
   function openConferenceModal(payload) {
     const modal = document.getElementById('conference-modal');
     const body = document.getElementById('conf-body');
-    const btnBack = document.getElementById('btn-conf-back');
-    const btnBack2 = document.getElementById('btn-conf-back-2');
-    const btnConfirm = document.getElementById('btn-conf-confirm');
     
     if (!modal || !body) {
-      // Se o HTML do modal não existir, salva direto para não travar
       submitCreate(payload);
       return;
     }
 
-    // Pega os dados consolidados do payments.js
+    const btnBack = document.getElementById('btn-conf-back');
+    const btnBack2 = document.getElementById('btn-conf-back-2');
+    const btnConfirm = document.getElementById('btn-conf-confirm');
+
+    const rawPayments = DH.payments.getRawPayments();
     const b = DH.payments.getBreakdown();
 
-    // Monta linhas de pagamento
-    let payRows = '';
-    payload.payments.forEach(p => {
+    let sellerName = 'Sistema';
+    try {
+      const rawUser = sessionStorage.getItem('devhub_user');
+      if (rawUser) {
+        const user = JSON.parse(rawUser);
+        if (user && user.name) {
+          sellerName = user.name;
+        }
+      }
+    } catch(e) {}
+
+    let payHtml = '';
+    rawPayments.forEach(p => {
+      const isCash = p.payment_method === 'cash';
       const label = DH.utils.paymentLabel(p.payment_method);
-      payRows += `
-        <div class="conf-row">
-          <span>${label}</span>
-          <span>${utils.formatMoney(p.amount)}</span>
+      
+      let desc = 'Pagamento recebido';
+      if (isCash) desc = 'Valor entregue pelo cliente';
+      if (p.payment_method === 'credit_card') desc = 'Cartão de crédito';
+      
+      let icon = '';
+      if (isCash) icon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>';
+      else if (p.payment_method === 'pix') icon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg>';
+      else if (p.payment_method.includes('credit') || p.payment_method.includes('debit')) icon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
+      else icon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>';
+
+      payHtml += `
+        <div class="conf-pay-item">
+          <div class="conf-pay-left">
+            <div class="conf-pay-icon">${icon}</div>
+            <div>
+              <div class="conf-pay-name">${label}</div>
+              <div class="conf-pay-desc">${desc}</div>
+            </div>
+          </div>
+          <div class="conf-pay-value">${utils.formatMoney(p.amount)}</div>
         </div>
       `;
     });
 
-    // Bloco do Troco
-    let changeHtml = '';
+    let trocoHtml = '';
     if (b.change > 0) {
-      changeHtml = `
-        <div class="conf-highlight">
-          <span class="conf-highlight-label">Troco a Devolver</span>
-          <div class="conf-highlight-value">${utils.formatMoney(b.change)}</div>
+      trocoHtml = `
+        <div class="conf-troco-box">
+          <span class="conf-troco-label">Troco a Devolver</span>
+          <div class="conf-troco-value">${utils.formatMoney(b.change)}</div>
+          <div class="conf-troco-hint">Entregar ${utils.formatMoney(b.change)} ao cliente.</div>
         </div>
       `;
     }
 
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('pt-BR') + ' · ' + now.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
+
     body.innerHTML = `
-      <div class="conf-receipt">
-        <div class="conf-row" style="margin-bottom:12px; padding-bottom:12px; border-bottom:1px dashed var(--border);">
-          <span>Subtotal (Itens)</span>
-          <span>${utils.formatMoney(payload.subtotal)}</span>
+      <div class="conf-body-wrapper">
+        <div class="conf-header">
+          <div>
+            <h2 class="conf-header-title">Venda Concluída</h2>
+            <p class="conf-header-sub">Conferência financeira</p>
+          </div>
+          <div class="conf-badge">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            Concluída
+          </div>
         </div>
-        ${payload.discount > 0 ? `
-        <div class="conf-row">
-          <span>Desconto</span>
-          <span style="color:var(--danger)">- ${utils.formatMoney(payload.discount)}</span>
+
+        <div class="conf-section">
+          <h3 class="conf-section-title">Resumo da compra</h3>
+          <div class="conf-row">
+            <span>Subtotal</span>
+            <span>${utils.formatMoney(payload.subtotal)}</span>
+          </div>
+          ${payload.discount > 0 ? `
+          <div class="conf-row">
+            <span>Descontos</span>
+            <span class="conf-discount">- ${utils.formatMoney(payload.discount)}</span>
+          </div>
+          ` : ''}
+          <div class="conf-row">
+            <span>Acréscimos</span>
+            <span>R$ 0,00</span>
+          </div>
+          <div class="conf-row conf-row--total">
+            <span>TOTAL DA VENDA</span>
+            <span>${utils.formatMoney(payload.total)}</span>
+          </div>
         </div>
-        ` : ''}
-        <div class="conf-row total">
-          <span>Total da Venda</span>
-          <span>${utils.formatMoney(payload.total)}</span>
+
+        <div class="conf-section">
+          <h3 class="conf-section-title">Detalhamento dos pagamentos</h3>
+          ${payHtml}
+        </div>
+
+        <div class="conf-section">
+          <h3 class="conf-section-title">Conferência financeira</h3>
+          <div class="conf-highlight-box">
+            <div class="conf-highlight-row">
+              <span>Total recebido</span>
+              <strong>${utils.formatMoney(b.cashTendered + (b.total - b.cashApplied))}</strong>
+            </div>
+            <div class="conf-highlight-row">
+              <span>Valor utilizado na venda</span>
+              <strong>${utils.formatMoney(payload.total)}</strong>
+            </div>
+            ${trocoHtml}
+          </div>
+        </div>
+
+        <div class="conf-section" style="border-bottom: none;">
+          <div class="conf-row" style="margin-bottom: 16px;">
+            <div>
+              <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">Vendedor</div>
+              <div style="font-size: 14px; font-weight: 600; color: var(--text); margin-top: 2px;">${sellerName}</div>
+            </div>
+            <div style="text-align: right;">
+              <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">Data e horário</div>
+              <div style="font-size: 14px; font-weight: 600; color: var(--text); margin-top: 2px;">${dateStr}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="conf-footer">
+          <button type="button" class="btn btn--ghost" id="btn-conf-back-3">Voltar e Corrigir</button>
+          <button type="button" class="btn btn--primary" id="btn-conf-confirm-2" style="background: var(--success); border-color: var(--success);">
+            Confirmar e Finalizar
+          </button>
         </div>
       </div>
-
-      <h4 style="margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; color: var(--text-muted);">Formas de Pagamento</h4>
-      <div class="conf-receipt" style="background: transparent; padding: 0; border: 0;">
-        ${payRows}
-        ${b.cashTendered > 0 ? `
-        <div class="conf-row" style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
-          <span>Dinheiro Recebido</span>
-          <span>${utils.formatMoney(b.cashTendered)}</span>
-        </div>
-        ` : ''}
-      </div>
-
-      ${changeHtml}
     `;
 
     const closeModal = () => modal.hidden = true;
-    btnBack.onclick = closeModal;
-    btnBack2.onclick = closeModal;
-
-    // O botão confirmar realmente salva
-    btnConfirm.onclick = async () => {
-      btnConfirm.disabled = true;
-      btnConfirm.innerHTML = '<span class="spinner"></span> Salvando...';
+    body.querySelector('#btn-conf-back-3').onclick = closeModal;
+    
+    const confirmBtn = body.querySelector('#btn-conf-confirm-2');
+    confirmBtn.onclick = async () => {
+      confirmBtn.disabled = true;
+      confirmBtn.innerHTML = 'Salvando...';
       modal.hidden = true;
-      
       await submitCreate(payload);
-      
-      // Reset do botão caso a venda dê erro e o usuário tente de novo
-      btnConfirm.disabled = false;
-      btnConfirm.innerHTML = `
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M20 6 9 17l-5-5"/></svg>
-        <span>Confirmar e Finalizar</span>
-      `;
+      confirmBtn.disabled = false;
+      confirmBtn.innerHTML = 'Confirmar e Finalizar';
     };
+
+    if (btnBack) btnBack.style.display = 'none';
+    if (btnBack2) btnBack2.style.display = 'none';
+    if (btnConfirm) btnConfirm.style.display = 'none';
 
     modal.hidden = false;
   }
 
-  /* =========================================================
-     RPCs
-     ========================================================= */
   async function submitCreate(payload) {
     setSubmitting(true);
     try {
@@ -925,16 +952,7 @@
       if (requiresApproval) {
         DH.toast('Venda #' + utils.padNumber(saleNumber) + ' registrada e aguardando aprovação.', 'info');
       } else {
-        DH.toast(saleNumber ? 'Venda #' + utils.padNumber(saleNumber) + ' registrada.' : 'Venda registrada.', 'success');
-        
-        // Pergunta de impressão pós-venda
-        if (DH.receipt && result && result.sale_id) {
-          setTimeout(() => {
-            if (confirm('Venda registrada! Deseja imprimir o comprovante?')) {
-              DH.receipt.print(result.sale_id, payload.payments, payload.change_amount);
-            }
-          }, 500);
-        }
+        openSuccessModal(result.sale_id, payload);
       }
     } catch (error) {
       console.error('[DEV HUB] submitCreate:', error);
@@ -943,6 +961,52 @@
       setSubmitting(false);
       refreshSubmitEnabled();
     }
+  }
+
+  function openSuccessModal(saleId, payload) {
+    const modal = document.getElementById('success-modal');
+    if (!modal) return;
+
+    // Pega os valores diretamente do payload (já que o DH.payments foi resetado)
+    const totalVenda = Number(payload.total) || 0;
+    const troco = Number(payload.change_amount) || 0;
+    const valorRecebido = totalVenda + troco; 
+
+    const elTotal = document.getElementById('success-total');
+    const elReceived = document.getElementById('success-received');
+    const elChangeBlock = document.getElementById('success-change-block');
+    const elChangeValue = document.getElementById('success-change-value');
+
+    if (elTotal) elTotal.textContent = utils.formatMoney(totalVenda);
+    if (elReceived) elReceived.textContent = utils.formatMoney(valorRecebido);
+    
+    // Se houver troco, mostra o bloco verde gigante
+    if (troco > 0) {
+      if (elChangeBlock) elChangeBlock.style.display = 'block';
+      if (elChangeValue) elChangeValue.textContent = utils.formatMoney(troco);
+    } else {
+      if (elChangeBlock) elChangeBlock.style.display = 'none';
+    }
+
+    const btnPrint = document.getElementById('btn-print-now');
+    const btnClose = document.getElementById('btn-close-success');
+    const backdrop = document.getElementById('success-backdrop');
+
+    const closeModal = () => {
+      modal.hidden = true;
+    };
+
+    btnClose.onclick = closeModal;
+    backdrop.onclick = closeModal;
+
+    btnPrint.onclick = () => {
+      closeModal();
+      if (DH.receipt) {
+        DH.receipt.print(saleId, payload.payments, payload.change_amount);
+      }
+    };
+
+    modal.hidden = false;
   }
 
   async function submitEdit(payload, password) {
@@ -1034,7 +1098,6 @@
     setSubmitting(true);
     try {
       const isEdit = !!state.editingQuoteId;
-      
       const result = await DH.quotes.saveQuote(payload);
       const num = result && result.quote_number;
 
@@ -1083,9 +1146,6 @@
     }
   }
 
-  /* =========================================================
-     HELPERS
-     ========================================================= */
   function setSubmitting(isSubmitting) {
     state.submitting = isSubmitting;
     if (formEls.submitBtn) {

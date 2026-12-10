@@ -84,10 +84,28 @@
   .totals div { display: flex; justify-content: space-between; margin-bottom: 4px; }
   .troco { font-size: 14px; font-weight: bold; margin-top: 6px; margin-bottom: 6px;}
   .footer { font-size: 9px; margin-top: 16px; text-align: center; }
-  @media print { body { margin: 0; } .no-print { display: none; } }
+  @media print { body { margin: 0; } .no-print { display: none !important; } }
+  
+  /* Estilo para a barra de ações (Tela) */
+  .no-print { 
+    position: fixed; top: 16px; right: 16px; display: flex; gap: 8px; 
+    background: #fff; padding: 10px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+  .no-print button { 
+    padding: 8px 16px; border-radius: 6px; border: 1px solid #d0d5dd; 
+    background: #fff; cursor: pointer; font: inherit; font-weight: 600; font-size: 14px;
+  }
+  .no-print button.primary { background: #3b82f6; color: #fff; border-color: #3b82f6; }
 </style>
 </head>
 <body>
+
+  <!-- Controles na tela (ocultos na impressão) -->
+  <div class="no-print">
+    <button onclick="window.close()">Fechar</button>
+    <button class="primary" onclick="window.print()">🖨️ Imprimir Agora</button>
+  </div>
+
   <div class="center header">
     <h1>${org.name}</h1>
     ${org.cnpj ? `<p>CNPJ: ${org.cnpj}</p>` : ''}
@@ -136,19 +154,12 @@
     ESTE COMPROVANTE NÃO SUBSTITUI DOCUMENTO FISCAL.
   </div>
 
-  <div class="no-print" style="margin-top: 20px; text-align: center;">
-    <button onclick="window.print()" style="padding:10px 20px; font-size:14px; cursor:pointer;">Reimprimir</button>
-  </div>
-
-  <script>
-    window.onload = function() { setTimeout(function(){ window.print(); }, 300); };
-  <\/script>
 </body>
 </html>`;
 
-      const win = window.open('', '_blank');
+      const win = window.open('', '_blank', 'width=400,height=700');
       if (!win) {
-        alert('Bloqueador de pop-up impediu a impressão. Habilite pop-ups para este site.');
+        alert('Bloqueador de pop-up impediu a visualização do comprovante. Habilite pop-ups para este site.');
         return;
       }
       win.document.open();

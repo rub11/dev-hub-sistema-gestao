@@ -210,7 +210,7 @@
   }
 
   /* =====================================================
-     Cálculo de Valores (PDV com Troco)
+     Cálculo de Valores
      ===================================================== */
   function getTotalFromCart() {
     const subtotal = state.cart.reduce((s, it) => s + (Number(it.subtotal) || 0), 0);
@@ -234,17 +234,21 @@
       else nonCashSum += Number(r.amount) || 0;
     });
 
-    const neededFromCash = Math.max(0, totalSale - nonCashSum);
-    const change = Math.max(0, cashSum - neededFromCash);
-    const appliedCash = Math.max(0, cashSum - change);
-    const totalAllocated = nonCashSum + appliedCash;
-    const remaining = Math.max(0, totalSale - totalAllocated);
+    // CORREÇÃO: round2 para blindar contra erro de float (ex: 46.01999999)
+    nonCashSum = utils.round2(nonCashSum);
+    cashSum = utils.round2(cashSum);
+
+    const neededFromCash = utils.round2(Math.max(0, totalSale - nonCashSum));
+    const change = utils.round2(Math.max(0, cashSum - neededFromCash));
+    const appliedCash = utils.round2(Math.max(0, cashSum - change));
+    const totalAllocated = utils.round2(nonCashSum + appliedCash);
+    const remaining = utils.round2(Math.max(0, totalSale - totalAllocated));
 
     return { totalSale, nonCashSum, cashSum, neededFromCash, change, appliedCash, totalAllocated, remaining };
   }
 
   function recalc() {
-    const { totalSale, change, remaining } = getPaymentBreakdown();
+    const { totalSale, change, remaining, totalAllocated } = getPaymentBreakdown();
 
     const row = $('payments-balance-row');
     const label = $('payments-balance-label');
@@ -253,7 +257,9 @@
     const allocEl = $('payments-allocated');
 
     if (totalEl) totalEl.textContent = utils.formatMoney(totalSale);
-    if (allocEl) allocEl.textContent = utils.formatMoney(getAllocated() - change); // Mostra o alocado real
+    
+    // CORREÇÃO: usa totalAllocated direto do breakdown em vez de recalcular
+    if (allocEl) allocEl.textContent = utils.formatMoney(totalAllocated);
 
     if (row && label && value) {
       row.classList.remove('payments-summary__row--ok', 'payments-summary__row--warn', 'payments-summary__row--err');
@@ -301,7 +307,6 @@
 
     return rows.filter(r => r.method && Number(r.amount) > 0).map((r, i) => {
       let finalAmount = Number(r.amount);
-      // Se for dinheiro, o valor salvo é apenas o que foi usado para pagar
       if (r.method === 'cash') {
         finalAmount = Math.min(finalAmount, Math.max(0, appliedCash));
         appliedCash -= finalAmount;
@@ -315,6 +320,17 @@
         sort_order: i
       };
     });
+  }
+
+  function getRawPayments() {
+    return rows.filter(r => r.method && Number(r.amount) > 0).map((r, i) => ({
+      payment_method: r.method,
+      amount: utils.round2(Number(r.amount)),
+      installment_count: r.installment_count || 1,
+      installment_value: r.installment_value || null,
+      other_description: r.other_description || null,
+      sort_order: i
+    }));
   }
 
   function getChangeAmount() {
@@ -346,6 +362,25 @@
     render();
   }
 
+  function addPayment(method, amount) {
+    const existingIdx = rows.findIndex(r => r.method === method);
+    
+    if (existingIdx >= 0) {
+      rows[existingIdx].amount = amount;
+    } else {
+      const emptyIdx = rows.findIndex(r => !r.method);
+      if (emptyIdx >= 0) {
+        rows[emptyIdx].method = method;
+        rows[emptyIdx].amount = amount;
+      } else {
+        rows.push({ method, amount, installment_count: null, installment_value: null, other_description: '' });
+      }
+    }
+    
+    render();
+    recalc();
+  }
+
   function setup() {
     const addBtn = $('add-payment-btn');
     if (addBtn && !addBtn.__bound) {
@@ -363,13 +398,11 @@
     reset();
   }
 
-   // ... código anterior ...
   DH.payments = {
     setup, render, recalc, reset,
-    isBalanced, hasPayment, getPayments, getPrimary,
+    isBalanced, hasPayment, getPayments, getPrimary, getRawPayments,
     loadFromSale, getTotal: getTotalFromCart, getAllocated, getChangeAmount,
-    
-    // NOVO: Expõe os dados do breakdown para o modal de conferência
+    addPayment,
     getBreakdown: function() {
       const b = getPaymentBreakdown();
       return {
