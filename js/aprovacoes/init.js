@@ -1,13 +1,6 @@
 /* =========================================================
    DEV HUB · Aprovacoes · init
-   ---------------------------------------------------------
-   Bootstrap da página de Aprovações.
-   Carrega compras + vendas, monta KPIs e tabelas.
-   ---------------------------------------------------------
-   Depende de: state.js, api.js, render.js, modals.js
-   Publica em: window.Appr (reload)
    ========================================================= */
-
 (function () {
   'use strict';
 
@@ -35,6 +28,7 @@
             <p class="appr-panel__empty-text">${escapeHTML(e.message)}</p>
           </div>
         </td></tr>`;
+      alert('Erro no banco de dados (Compras): ' + e.message);
     }
 
     /* Vendas */
@@ -51,6 +45,7 @@
             <p class="appr-panel__empty-text">${escapeHTML(e.message)}</p>
           </div>
         </td></tr>`;
+      alert('Erro no banco de dados (Vendas): ' + e.message);
     }
 
     window.Appr.renderKpis();
@@ -64,7 +59,14 @@
     const refresh = $('#appr-refresh');
     if (refresh) refresh.addEventListener('click', loadAll);
 
+    // Verifica se conseguiu carregar o usuário (e o orgId)
     await window.Appr.loadCurrentUser();
+    
+    if (!state.orgId) {
+      alert('Erro: Não foi possível identificar a sua empresa (organization_id).');
+      return;
+    }
+
     await loadAll();
   });
 

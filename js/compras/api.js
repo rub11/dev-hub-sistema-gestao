@@ -227,6 +227,52 @@
   }
 
   /* =========================================================
+     APROVAÇÃO DE COMPRAS (NOVO)
+     ========================================================= */
+  async function requestApproval(purchaseId, purchaseData, items) {
+    const { data: u } = await db().auth.getUser();
+    const actor = u && u.user ? u.user : null;
+    if (!actor) throw new Error('Usuário não autenticado.');
+
+    const { data: profile, error: profErr } = await db().from('profiles')
+      .select('organization_id, name').eq('id', actor.id).maybeSingle();
+
+    if (profErr || !profile) throw new Error('Perfil não encontrado.');
+
+    // Snapshot congelado dos dados da compra
+    const snapshot = {
+      code:            purchaseData.code,
+      supplier_name:   purchaseData.supplier_name,
+      total_cents:     purchaseData.total_cents,
+      subtotal_cents:  purchaseData.subtotal_cents,
+      shipping_cents:  purchaseData.shipping_cents,
+      notes:           purchaseData.notes,
+      created_by_name: profile.name || actor.email || 'Sistema',
+      items:           items || []
+    };
+
+    const { error } = await db().from('approval_requests').insert([{
+      organization_id: profile.organization_id,
+      purchase_id:     purchaseId,
+      requested_by:    actor.id,
+      status:          'pending',
+      snapshot_data:   snapshot
+    }]);
+
+    if (error) throw error;
+
+    // Registra no histórico da compra
+    await db().from('purchase_events').insert({
+      purchase_id: purchaseId,
+      event:       'approval_requested',
+      to_status:   'aguardando_aprovacao',
+      actor_id:    actor.id,
+      actor_name:  profile.name || actor.email || '',
+      payload:     { total_cents: purchaseData.total_cents }
+    }).then(() => {}).catch(() => {});
+  }
+
+  /* =========================================================
      FORNECEDORES
      ========================================================= */
   async function listSuppliers(search) {
@@ -401,6 +447,7 @@
     listPurchases, getPurchase, nextPurchaseCode,
     createPurchase, updatePurchase, updatePurchaseItems,
     deletePurchase, cancelPurchase, receivePurchase, payPurchase,
+    requestApproval, // <-- NOVO
     listSuppliers, createSupplier, updateSupplier, deleteSupplier,
     listProducts,
     validateCNPJ, maskCNPJ, maskPhone, buildAddress, lookupCNPJ

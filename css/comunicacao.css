@@ -1,0 +1,47 @@
+/* =========================================================
+   DEV HUB · CSS da tela de Comunicação
+   ========================================================= */
+
+.email-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.email-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.2s;
+}
+
+.email-card:hover {
+  background: var(--surface-2);
+}
+
+.email-card__info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.email-card__dept {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.email-card__address {
+  font-size: 13.5px;
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.email-card__actions {
+  display: flex;
+  gap: 8px;
+}

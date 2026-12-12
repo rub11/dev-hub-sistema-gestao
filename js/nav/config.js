@@ -109,6 +109,8 @@
     administracao:       'management.view',
     gestao:              'management.view',
     permissoes:          'management.roles',
+    comunicacao:         'management.view',
+    'regras-aprovacao':  'management.view', // NOVO
     dashboard:           'dashboard.view',
     comercial:           'sales.view',
     vendas:              'sales.view',
@@ -148,7 +150,7 @@
     { id: 'notas',         label: 'Notas',         href: 'notas.html',         icon: 'notas',       group: 'Comercial' },
     { id: 'parceiros',     label: 'Parceiros',     href: 'parceiros.html',     icon: 'clientes',    group: 'Comercial' },
     
-    // Suprimentos (Produtos e Estoque movidos para cá)
+    // Suprimentos
     { id: 'produtos',        label: 'Produtos',        href: 'produtos.html',        icon: 'produtos',    group: 'Suprimentos' },
     { id: 'estoque',         label: 'Estoque',         href: 'estoque.html',         icon: 'estoque',     group: 'Suprimentos' },
     { id: 'compras',         label: 'Compras',         href: 'compras.html',         icon: 'vendas',      group: 'Suprimentos', capability: 'purchases.view' },
@@ -167,6 +169,8 @@
     { id: 'config-pagamentos',   label: 'Formas de pagamento',      href: 'configuracoes-pagamentos.html',   icon: 'finance',        group: 'Administração', capability: 'management.view' },
     { id: 'config-parcelamento', label: 'Parcelamento',             href: 'configuracoes-parcelamento.html', icon: 'payment',        group: 'Administração', capability: 'management.view' },
     { id: 'aprovacoes',          label: 'Aprovações',               href: 'aprovacoes.html',                 icon: 'check',          group: 'Administração', capability: 'purchases.approve' },
+    { id: 'comunicacao',         label: 'Comunicação e Notificações', href: 'comunicacao.html',              icon: 'bell',           group: 'Administração', capability: 'management.view' },
+    { id: 'regras-aprovacao',    label: 'Regras de Aprovação',      href: 'regras-aprovacao.html',           icon: 'check',          group: 'Administração', capability: 'management.view' }, // NOVO ITEM AQUI
     { id: 'config-empresa',      label: 'Configurações da empresa', href: 'configuracoes.html',              icon: 'configuracoes',  group: 'Administração', capability: 'management.view' },
 
     // Plataforma
@@ -176,7 +180,6 @@
     { id: 'plat-config',   label: 'Configurações da plataforma', href: 'plataforma-configuracoes.html', icon: 'configuracoes',  group: 'Plataforma', capability: 'platform' }
   ];
 
-  // Ordem dos grupos no menu (Catálogo removido)
   NAV.GROUP_ORDER = ['Comercial', 'Suprimentos', 'Financeiro', 'Análise', 'Administração', 'Plataforma'];
 
   NAV.PAGE_MAP = {
@@ -186,6 +189,8 @@
     funcionarios: 'gestao',
     aprovacoes: 'aprovacoes',
     permissoes: 'permissoes',
+    comunicacao: 'comunicacao',
+    'regras-aprovacao': 'regras-aprovacao', // NOVO MAPEAMENTO
     dashboard: 'dashboard',
     'portal-vendas': 'comercial',
     vendas: 'vendas',

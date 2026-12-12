@@ -25,8 +25,12 @@
 
     const hoje = new Date().toISOString().slice(0, 10);
 
-    /* Compras */
-    const totalComprasCents = state.all.reduce((s, r) => s + (Number(r.total_cents) || 0), 0);
+    /* Compras (lendo do snapshot_data) */
+    const totalComprasCents = state.all.reduce((s, r) => {
+      const snap = r.snapshot_data || {};
+      return s + (Number(snap.total_cents) || 0);
+    }, 0);
+    
     const maisAntigoCompra  = state.all[0];
     const diasAntigoCompra  = maisAntigoCompra
       ? Math.floor((Date.now() - new Date(maisAntigoCompra.created_at).getTime()) / 86400000)
@@ -114,7 +118,7 @@
   }
 
   /* =========================================================
-     TABELA · COMPRAS
+     TABELA · COMPRAS (Nova Estrutura: approval_requests)
      ========================================================= */
   function renderTable() {
     const tbody = $('#appr-tbody');
@@ -133,23 +137,30 @@
       return;
     }
 
-    tbody.innerHTML = rows.map((r) => `
+    tbody.innerHTML = rows.map((r) => {
+      const snap = r.snapshot_data || {};
+      const reqName = r.requester_name || snap.created_by_name || '—';
+      const code = snap.code || '—';
+      const supplier = snap.supplier_name || 'Sem fornecedor';
+      const total = snap.total_cents || 0;
+      const notes = snap.notes || '';
+
+      return `
       <tr data-id="${r.id}">
-        <td><span class="appr-code">${escapeHTML(r.code || '—')}</span></td>
+        <td><span class="appr-code">${escapeHTML(code)}</span></td>
         <td>
           <div class="appr-supplier">
-            <span class="appr-supplier__name">${escapeHTML(r.created_by_name || '—')}</span>
+            <span class="appr-supplier__name">${escapeHTML(reqName)}</span>
             <span class="appr-supplier__meta">${timeAgo(r.created_at)}</span>
           </div>
         </td>
         <td>
           <div class="appr-supplier">
-            <span class="appr-supplier__name">${escapeHTML(r.supplier_name || 'Sem fornecedor')}</span>
-            ${r.invoice_number ? `<span class="appr-supplier__meta">NF-e ${escapeHTML(r.invoice_number)}</span>` : ''}
+            <span class="appr-supplier__name">${escapeHTML(supplier)}</span>
           </div>
         </td>
         <td>${fmtDate(r.created_at)}</td>
-        <td class="cell--num"><span class="appr-money">${fmtBRL(r.total_cents)}</span></td>
+        <td class="cell--num"><span class="appr-money">${fmtBRL(total)}</span></td>
         <td><span class="appr-chip">Ver itens</span></td>
         <td class="cell--right">
           <div class="appr-actions">
@@ -174,7 +185,7 @@
           </div>
         </td>
       </tr>
-    `).join('');
+    `}).join('');
 
     tbody.querySelectorAll('[data-action]').forEach((btn) => {
       const id = btn.dataset.id;
@@ -187,7 +198,7 @@
   }
 
   /* =========================================================
-     TABELA · VENDAS
+     TABELA · VENDAS (Mantida igual)
      ========================================================= */
   function renderSalesTable() {
     const tbody = $('#appr-sales-tbody');

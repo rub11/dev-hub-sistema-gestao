@@ -17,7 +17,6 @@
       style: 'currency', currency: 'BRL'
     });
 
-  /* Formata valor em REAIS (vendas usam reais, não centavos) */
   const fmtBRLFromReais = (reais) =>
     (Number(reais) || 0).toLocaleString('pt-BR', {
       style: 'currency', currency: 'BRL'
@@ -57,7 +56,6 @@
     throw new Error('Supabase client não encontrado.');
   };
 
-  /* Toast — delega para o módulo global (js/core/toast.js) */
   const toast = (msg, kind) => {
     if (window.Toast && typeof window.Toast.show === 'function') {
       return window.Toast.show(msg, kind);
@@ -66,12 +64,12 @@
   };
 
   const state = {
-    /* Compras */
     all: [],
-    /* Vendas */
     sales: [],
     currentUser: null,
-    isPlatformAdmin: false
+    isPlatformAdmin: false,
+    orgId: null,      // NOVO
+    userRole: null    // NOVO
   };
 
   window.Appr = Object.assign(window.Appr || {}, {

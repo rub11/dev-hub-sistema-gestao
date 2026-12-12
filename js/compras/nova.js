@@ -87,26 +87,14 @@
       if (document.getElementById('items-footer-grand-total')) document.getElementById('items-footer-grand-total').textContent = fmtBRL(totalCents);
 
       if (elShippingDisplay) {
-        if (shippingType === 'none') {
-          elShippingDisplay.textContent = 'Não informado';
-          elShippingDisplay.className = 'cmp-values-value is-empty';
-        } else if (shippingType === 'free') {
-          elShippingDisplay.textContent = 'Grátis';
-          elShippingDisplay.className = 'cmp-values-value is-free';
-        } else {
-          elShippingDisplay.textContent = fmtBRL(shippingCents);
-          elShippingDisplay.className = 'cmp-values-value cmp-values-value--action';
-        }
+        if (shippingType === 'none') { elShippingDisplay.textContent = 'Não informado'; elShippingDisplay.className = 'cmp-values-value is-empty'; }
+        else if (shippingType === 'free') { elShippingDisplay.textContent = 'Grátis'; elShippingDisplay.className = 'cmp-values-value is-free'; }
+        else { elShippingDisplay.textContent = fmtBRL(shippingCents); elShippingDisplay.className = 'cmp-values-value cmp-values-value--action'; }
       }
 
       if (elDiscountDisplay) {
-        if (discountCents === 0) {
-          elDiscountDisplay.textContent = 'Adicionar desconto';
-          elDiscountDisplay.className = 'cmp-values-value is-empty';
-        } else {
-          elDiscountDisplay.textContent = `- ${fmtBRL(discountCents)}`;
-          elDiscountDisplay.className = 'cmp-values-value cmp-values-value--action cmp-values-value--discount';
-        }
+        if (discountCents === 0) { elDiscountDisplay.textContent = 'Adicionar desconto'; elDiscountDisplay.className = 'cmp-values-value is-empty'; }
+        else { elDiscountDisplay.textContent = `- ${fmtBRL(discountCents)}`; elDiscountDisplay.className = 'cmp-values-value cmp-values-value--action cmp-values-value--discount'; }
       }
     }
 
@@ -162,16 +150,7 @@
       initSupplierInline(supplierSel);
     }
 
-    const modeRadios = document.querySelectorAll('input[name="save-mode"]');
-    const modeHidden = document.getElementById('cmp-save-mode');
-    if (modeRadios.length && modeHidden) {
-      const initial = document.querySelector('input[name="save-mode"]:checked');
-      if (initial) modeHidden.value = initial.value;
-      modeRadios.forEach((r) => {
-        r.addEventListener('change', () => { if (r.checked) modeHidden.value = r.value; });
-      });
-    }
-
+    // ---- MODAIS DE FRETE E DESCONTO ----
     const shipModal = $('#shipping-modal');
     const shipInput = $('#shipping-input');
     const shipRadios = document.querySelectorAll('input[name="shipping-type"]');
@@ -210,7 +189,6 @@
       $('#btn-apply-shipping').addEventListener('click', () => {
         const isPaid = document.querySelector('input[name="shipping-type"][value="paid"]').checked;
         const isFree = document.querySelector('input[name="shipping-type"][value="free"]').checked;
-        
         if (isPaid) {
           shippingType = 'paid';
           let valCents = parseBRLToCents(shipInput.value);
@@ -243,7 +221,6 @@
       if (elDiscModalSub) elDiscModalSub.textContent = fmtBRL(subtotalCents);
       if (elDiscModalDisc) elDiscModalDisc.textContent = `- ${fmtBRL(previewDisc)}`;
       if (elDiscModalTotal) elDiscModalTotal.textContent = fmtBRL(previewTotal);
-      
       if (btnRemoveDisc) btnRemoveDisc.style.display = (valCents > 0 || discountCents > 0) ? 'inline-flex' : 'none';
     }
 
@@ -256,10 +233,7 @@
     }
 
     if (discInput) discInput.addEventListener('input', updateDiscountPreview);
-
-    document.querySelectorAll('[data-close-discount]').forEach(el => {
-      el.addEventListener('click', () => { discModal.hidden = true; });
-    });
+    document.querySelectorAll('[data-close-discount]').forEach(el => el.addEventListener('click', () => { discModal.hidden = true; }));
 
     if (btnRemoveDisc) {
       btnRemoveDisc.addEventListener('click', () => {
@@ -285,176 +259,149 @@
       try {
         const { purchase, items: existingItems } = await API.getPurchase(editId);
         currentStatus = purchase.status || 'rascunho';
-
         setVal('#cmp-code', purchase.code || '');
         setVal('#cmp-date', purchase.purchase_date || todayISO());
         setVal('#cmp-expected', purchase.expected_date || '');
-        setVal('#cmp-supplier-name-manual', purchase.supplier_name || '');
-        setVal('#cmp-supplier-doc', purchase.supplier_doc || '');
-        setVal('#cmp-supplier-contact', purchase.supplier_contact || '');
-        setVal('#cmp-payment-method', purchase.payment_method || '');
-        setVal('#cmp-payment-terms',  purchase.payment_terms  || '');
-        setVal('#cmp-installments',   purchase.installments   || 1);
-        setVal('#cmp-first-due',      purchase.first_due_date || '');
-        setVal('#cmp-notes',          purchase.notes          || '');
-        setVal('#cmp-invoice',        purchase.invoice_number || '');
-
-        discountCents = purchase.discount_cents || 0;
-        shippingCents = purchase.shipping_cents || 0;
-        otherCents = purchase.other_cents || 0;
-        
-        if (shippingCents > 0) shippingType = 'paid';
-        else shippingType = 'none';
-
-        if (purchase.supplier_id && supplierSel) supplierSel.value = purchase.supplier_id;
-
-        if (window.CompraItemsAPI) {
-          window.CompraItemsAPI.setItems(existingItems || []);
-        }
-        
+        setVal('#cmp-notes', purchase.notes || '');
+        if (window.CompraItemsAPI) window.CompraItemsAPI.setItems(existingItems || []);
         setTimeout(updateTotalsUI, 100);
         updateTotalsUI();
-
-        const titleEl = document.querySelector('.page-head__title');
-        if (titleEl) titleEl.textContent = 'Editar compra';
-        const submitBtn = $('#cmp-submit');
-        if (submitBtn) {
-          const label = submitBtn.querySelector('span');
-          if (label) label.textContent = 'Salvar alterações';
-          else submitBtn.textContent = 'Salvar alterações';
-        }
-
-        if (purchase.status === 'pendente_recebimento') {
-          const r = document.querySelector('input[name="save-mode"][value="pendente_recebimento"]');
-          if (r) { r.checked = true; if (modeHidden) modeHidden.value = 'pendente_recebimento'; }
-        } else {
-          const r = document.querySelector('input[name="save-mode"][value="rascunho"]');
-          if (r) { r.checked = true; if (modeHidden) modeHidden.value = 'rascunho'; }
-        }
-
-        const editableStatus = ['rascunho', 'pendente_recebimento', 'aguardando_aprovacao'];
-        if (!editableStatus.includes(purchase.status)) {
-          toast('Esta compra não pode mais ser editada (status: ' + (STATUS_LABEL[purchase.status] || purchase.status) + ').', 'error');
-          if (submitBtn) {
-            submitBtn.disabled = true;
-            const label = submitBtn.querySelector('span');
-            if (label) label.textContent = 'Edição bloqueada';
-          }
-        }
-      } catch (e) {
-        console.error('Erro ao carregar compra para edição:', e);
-        toast('Não foi possível carregar a compra.', 'error');
-      }
+      } catch (e) { console.error(e); }
     }
 
-    function resolveTargetStatus() {
-      const chosen = val('#cmp-save-mode') || 'rascunho';
-      if (!isEdit) return chosen;
-      if (currentStatus === 'rascunho') {
-        if (chosen === 'pendente_recebimento') return 'pendente_recebimento';
-        return 'rascunho';
-      }
-      return currentStatus;
-    }
+    // ==========================================
+    // LÓGICA DO MODAL DE APROVAÇÃO
+    // ==========================================
+    const apprModal = $('#approval-modal');
+    const apprRoleSelect = $('#appr-role');
+    const apprUserSelect = $('#appr-user');
+    const apprSummaryBox = $('#appr-summary');
+    let selectedApprover = null;
 
-    form.addEventListener('submit', async (e) => {
+    document.querySelectorAll('[data-close-approval]').forEach(el => {
+      el.addEventListener('click', () => apprModal.hidden = true);
+    });
+
+    apprRoleSelect.addEventListener('change', async () => {
+      apprUserSelect.innerHTML = '<option value="">Carregando...</option>';
+      const role = apprRoleSelect.value;
+      const user = window.Auth.getStoredUser();
+      
+      // CORREÇÃO: Usa a instância correta do Supabase
+      const supabaseClient = window.Cmp.db();
+      const { data, error } = await supabaseClient.from('profiles')
+        .select('id, name, email')
+        .eq('organization_id', user.organization_id)
+        .eq('role', role);
+
+      if (error || !data || data.length === 0) {
+        apprUserSelect.innerHTML = '<option value="">Nenhum usuário com este perfil</option>';
+        return;
+      }
+
+      apprUserSelect.innerHTML = '<option value="">Selecione o responsável...</option>';
+      data.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = `${u.name} (${u.email})`;
+        opt.dataset.email = u.email;
+        opt.dataset.name = u.name;
+        apprUserSelect.appendChild(opt);
+      });
+    });
+
+    apprUserSelect.addEventListener('change', () => {
+      const selectedOpt = apprUserSelect.selectedOptions[0];
+      if (!selectedOpt || !selectedOpt.value) {
+        apprSummaryBox.style.display = 'none';
+        selectedApprover = null;
+        return;
+      }
+      selectedApprover = { id: selectedOpt.value, email: selectedOpt.dataset.email, name: selectedOpt.dataset.name };
+      
+      $('#appr-sum-code').textContent = val('#cmp-code') || '—';
+      $('#appr-sum-supplier').textContent = supplierSel.selectedOptions[0]?.textContent || '—';
+      $('#appr-sum-total').textContent = elTotal.textContent;
+      $('#appr-sum-email').textContent = selectedApprover.email;
+      apprSummaryBox.style.display = 'block';
+    });
+
+    form.addEventListener('submit', (e) => {
       e.preventDefault();
-      const btn = $('#cmp-submit');
-      if (btn) {
-        btn.disabled = true;
-        const label = btn.querySelector('span');
-        if (label) label.textContent = 'Salvando...';
-      }
+      const currentItems = window.CompraItemsAPI ? window.CompraItemsAPI.getItems() : [];
+      if (!supplierSel.value && !val('#cmp-supplier-name-manual')) return toast('Selecione um fornecedor.', 'error');
+      if (currentItems.length === 0) return toast('Adicione pelo menos 1 item.', 'error');
+
+      apprModal.hidden = false;
+      apprRoleSelect.value = 'gestor';
+      apprRoleSelect.dispatchEvent(new Event('change'));
+    });
+
+    $('#btn-confirm-approval').addEventListener('click', async () => {
+      if (!selectedApprover) return toast('Selecione um responsável.', 'error');
+      
+      const btn = $('#btn-confirm-approval');
+      btn.disabled = true;
+      btn.textContent = 'Enviando...';
 
       try {
-        const supplierId = supplierSel ? (supplierSel.value || null) : null;
-        const supplierName = supplierSel && supplierSel.selectedOptions[0] && supplierSel.value
-          ? supplierSel.selectedOptions[0].textContent
-          : (val('#cmp-supplier-name-manual') || '');
-
-        if (!supplierId && !supplierName) throw new Error('Selecione um fornecedor.');
-
         const currentItems = window.CompraItemsAPI ? window.CompraItemsAPI.getItems() : [];
-        if (!currentItems.length) throw new Error('Adicione pelo menos 1 item.');
-
-        updateTotalsUI();
-
-        const itemsPayload = currentItems.map((it) => {
-          const qty = Number(it.qty || it.quantity) || 0;
-          const priceCents = parseValueToCents(it.price || it.unit_price);
-          const itemDiscCents = parseValueToCents(it.discount);
-          const totalCents = Math.max(0, (qty * priceCents) - itemDiscCents);
-          
-          return {
-            // AQUI ESTÁ A CORREÇÃO: Envia o ID verdadeiro ou nulo
-            product_id: it.productId || null,
-            description: it.name || 'Item',
-            unit: it.unit || 'un',
-            quantity: qty,
-            unit_price_cents: priceCents,
-            discount_cents: itemDiscCents,
-            total_cents: totalCents
-          };
-        });
+        const itemsPayload = currentItems.map((it) => ({
+          product_id: it.productId || null,
+          description: it.name || 'Item',
+          unit: it.unit || 'un',
+          quantity: Number(it.qty || it.quantity) || 0,
+          unit_price_cents: parseValueToCents(it.price || it.unit_price),
+          discount_cents: parseValueToCents(it.discount),
+          total_cents: Math.max(0, (Number(it.qty || it.quantity) * parseValueToCents(it.price || it.unit_price)) - parseValueToCents(it.discount))
+        }));
 
         const totalCents = Math.max(0, subtotalCents - discountCents + shippingCents + otherCents);
-        const totals = { subtotal: subtotalCents, disc: discountCents, ship: shippingCents, other: otherCents, total: totalCents };
-        const targetStatus = resolveTargetStatus();
-        const purchaseDate = (val('#cmp-date') || '').trim() || todayISO();
-        const expectedDate = (val('#cmp-expected') || '').trim() || null;
-        const firstDue     = (val('#cmp-first-due') || '').trim() || null;
 
-        const basePayload = {
-          status:           targetStatus,
-          supplier_id:      supplierId,
-          supplier_name:    supplierName,
-          supplier_doc:     (val('#cmp-supplier-doc') || '').trim() || null,
-          supplier_contact: (val('#cmp-supplier-contact') || '').trim() || null,
-          subtotal_cents:   totals.subtotal,
-          discount_cents:   totals.disc,
-          shipping_cents:   totals.ship,
-          other_cents:      totals.other,
-          total_cents:      totals.total,
-          payment_method:   val('#cmp-payment-method') || null,
-          payment_terms:    val('#cmp-payment-terms') || null,
-          installments:     Number(val('#cmp-installments')) || 1,
-          first_due_date:   firstDue,
-          purchase_date:    purchaseDate,
-          expected_date:    expectedDate,
-          notes:            (val('#cmp-notes') || '').trim() || null,
-          invoice_number:   (val('#cmp-invoice') || '').trim() || null
-        };
+        const savedPurchase = await API.createPurchase({
+          status: 'pendente_aprovacao',
+          supplier_id: supplierSel.value || null,
+          supplier_name: supplierSel.selectedOptions[0]?.textContent || val('#cmp-supplier-name-manual'),
+          supplier_doc: val('#cmp-supplier-doc') || null,
+          subtotal_cents: subtotalCents,
+          discount_cents: discountCents,
+          shipping_cents: shippingCents,
+          other_cents: otherCents,
+          total_cents: totalCents,
+          payment_method: val('#cmp-payment-method') || null,
+          payment_terms: val('#cmp-payment-terms') || null,
+          installments: Number(val('#cmp-installments')) || 1,
+          first_due_date: val('#cmp-first-due') || null,
+          purchase_date: val('#cmp-date') || todayISO(),
+          expected_date: val('#cmp-expected') || null,
+          notes: val('#cmp-notes') || null,
+          invoice_number: val('#cmp-invoice') || null,
+          code: val('#cmp-code') || ('COMP-' + Date.now()),
+          items: itemsPayload
+        });
 
-        if (isEdit) {
-          await API.updatePurchase(editId, basePayload);
-          await API.updatePurchaseItems(editId, itemsPayload);
-          if (currentStatus !== targetStatus) {
-            toast(`Compra atualizada para "${STATUS_LABEL[targetStatus] || targetStatus}". Gestor notificado.`);
-          } else {
-            toast('Compra atualizada. Gestor notificado.');
-          }
-        } else {
-          await API.createPurchase({
-            ...basePayload,
-            code: (val('#cmp-code') || '').trim() || ('COMP-' + Date.now()),
-            items: itemsPayload
-          });
-          toast('Compra salva com sucesso.');
-        }
+        await API.requestApproval(savedPurchase.id, {
+          code: savedPurchase.code,
+          supplier_name: savedPurchase.supplier_name,
+          total_cents: savedPurchase.total_cents,
+          subtotal_cents: savedPurchase.subtotal_cents,
+          shipping_cents: savedPurchase.shipping_cents,
+          notes: savedPurchase.notes,
+          approver_email: selectedApprover.email,
+          approver_name: selectedApprover.name
+        }, itemsPayload);
 
-        setTimeout(() => { window.location.href = 'compras.html'; }, 800);
+        toast('Solicitação enviada para ' + selectedApprover.name, 'success');
+        setTimeout(() => { window.location.href = 'compras.html'; }, 1000);
+
       } catch (err) {
         console.error(err);
-        toast('Erro ao salvar: ' + err.message, 'error');
-        if (btn) {
-          btn.disabled = false;
-          const label = btn.querySelector('span');
-          if (label) label.textContent = isEdit ? 'Salvar alterações' : 'Salvar compra';
-        }
+        toast('Erro ao enviar: ' + err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Confirmar Envio';
       }
     });
   }
 
   window.Cmp.pageComprasNova = pageComprasNova;
-
 })();

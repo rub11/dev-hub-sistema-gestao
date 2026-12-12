@@ -11,7 +11,7 @@
   const titleEl = document.getElementById('user-modal-title');
   const nameInput = document.getElementById('user-form-name');
   const passwordInput = document.getElementById('user-password');
-  const roleHiddenInput = document.getElementById('user-form-role'); 
+  const roleSelect = document.getElementById('user-form-role');
   const feedback = document.getElementById('user-form-feedback');
   const submitBtn = document.getElementById('user-save-btn');
   const closeBtns = modal ? modal.querySelectorAll('[data-close-modal]') : [];
@@ -70,7 +70,7 @@
     // Popula o Custom Select
     if (roleMenu) {
       roleMenu.innerHTML = '';
-      roleHiddenInput.value = ''; // Reseta o valor
+      if (document.getElementById('user-form-role')) document.getElementById('user-form-role').value = '';
       roleTrigger.querySelector('span').textContent = 'Selecione um perfil…';
 
       const baseRoles = [
@@ -97,7 +97,7 @@
         
         opt.addEventListener('click', (e) => {
           e.stopPropagation();
-          roleHiddenInput.value = role.value;
+          document.getElementById('user-form-role').value = role.value;
           roleTrigger.querySelector('span').textContent = role.label;
           roleMenu.classList.remove('is-open');
         });
@@ -131,7 +131,7 @@
 
         const name = nameInput.value.trim();
         const pin = passwordInput.value.trim();
-        const role = roleHiddenInput.value;
+        const role = document.getElementById('user-form-role').value;
         
         let orgId = null;
         try {
@@ -154,11 +154,27 @@
         const fakeEmail = `user_${Date.now()}_${Math.floor(Math.random() * 1000)}@${orgId.substring(0,8)}.devhub.local`;
 
         try {
-          const { data, error } = await window.db.functions.invoke('create-numeric-user', {
-            body: { name, email: fakeEmail, role, pin, organization_id: orgId }
+          // Chama a Edge Function
+const { data, error } = await window.db.functions.invoke('create-login-user', {
+
+          body: { name, email: fakeEmail, role, pin, organization_id: orgId }
           });
 
-          if (error) throw error;
+          // NOVO: Tratamento detalhado de erro da Edge Function
+          if (error) {
+            console.error('[Edge Function Error]', error);
+            let msg = error.message || 'Erro desconhecido';
+            
+            // Tenta extrair a mensagem real que a function devolveu
+            if (error.context && typeof error.context.json === 'function') {
+              try {
+                const body = await error.context.json();
+                if (body && body.error) msg = body.error;
+              } catch (e) {}
+            }
+            throw new Error(msg);
+          }
+          
           if (data && data.error) throw new Error(data.error);
 
           close();
