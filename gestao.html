@@ -1,426 +1,398 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="robots" content="noindex, nofollow" />
-  <title>Gestão · DEV HUB</title>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Gestão · DEV HUB</title>
 
-  <script src="js/theme.js"></script>
+    <script src="js/theme.js"></script>
 
-  <style id="guard-style">
-    html.guard-locked body { visibility: hidden !important; }
-    html.guard-locked::after {
-      content: 'Verificando acesso…';
-      position: fixed;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--bg, #0a0f16);
-      color: var(--text-muted, #8b95a7);
-      font-family: system-ui, -apple-system, sans-serif;
-      font-size: 14px;
-      z-index: 99999;
-    }
-  </style>
+    <style id="guard-style">
+      html.guard-locked body { visibility: hidden !important; }
+      html.guard-locked::after {
+        content: "Verificando acesso…";
+        position: fixed; inset: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--bg, #0a0f16); color: var(--text-muted, #8b95a7);
+        font-family: system-ui, -apple-system, sans-serif; font-size: 14px; z-index: 99999;
+      }
+    </style>
 
-  <script>
-    (function () {
-      document.documentElement.classList.add('guard-locked');
-      window.__gestaoGuardTimeout = setTimeout(function () {
-        if (document.documentElement.classList.contains('guard-locked')) {
-          try { location.replace('index.html?blocked=1'); }
-          catch (e) { location.href = 'index.html?blocked=1'; }
-        }
-      }, 15000);
-    })();
-  </script>
+    <script>
+      (function () {
+        document.documentElement.classList.add("guard-locked");
+        window.__gestaoGuardTimeout = setTimeout(function () {
+          if (document.documentElement.classList.contains("guard-locked")) {
+            try { location.replace("index.html?blocked=1"); }
+            catch (e) { location.href = "index.html?blocked=1"; }
+          }
+        }, 15000);
+      })();
+    </script>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/global.css" />
-  <link rel="stylesheet" href="css/dashboard.css" />
-  <link rel="stylesheet" href="css/clientes.css" />
-  <link rel="stylesheet" href="css/theme.css" />
-  <link rel="stylesheet" href="css/custom-select.css" />
-  <link rel="stylesheet" href="css/gestao.css" />
+    <link rel="stylesheet" href="css/global.css" />
+    <link rel="stylesheet" href="css/dashboard.css" />
+    <link rel="stylesheet" href="css/clientes.css" />
+    <link rel="stylesheet" href="css/theme.css" />
+    <link rel="stylesheet" href="css/custom-select.css" />
+    <link rel="stylesheet" href="css/gestao.css" />
 
-  <style>
-    /* =========================================================
-       CSS FORÇADO PARA O MODAL DE TIPOS DE PERFIL
-       ========================================================= */
-    #role-types-modal .modal__body { display: flex !important; flex-direction: column !important; gap: 16px !important; }
-    #role-types-modal .role-type-form { display: flex !important; flex-direction: column !important; gap: 16px !important; width: 100% !important; }
-    #role-types-modal .form-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 16px !important; width: 100% !important; }
-    #role-types-modal .field { display: flex !important; flex-direction: column !important; gap: 6px !important; width: 100% !important; }
-    #role-types-modal .field input, #role-types-modal .field select { width: 100% !important; height: 42px !important; padding: 0 12px !important; border-radius: 8px !important; border: 1px solid var(--border-strong) !important; background: var(--surface) !important; color: var(--text) !important; box-sizing: border-box !important; }
-    #role-types-modal .role-type-form__actions { display: flex !important; justify-content: flex-end !important; gap: 12px !important; width: 100% !important; margin-top: 8px !important; padding-bottom: 20px !important; border-bottom: 1px solid var(--border) !important; }
-    #role-types-modal .role-types-list { display: flex !important; flex-direction: column !important; gap: 10px !important; width: 100% !important; max-height: 250px !important; overflow-y: auto !important; padding-right: 4px !important; }
-    #role-types-modal .role-type-item { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; padding: 12px 16px !important; background: var(--surface-2) !important; border: 1px solid var(--border) !important; border-radius: 8px !important; box-sizing: border-box !important; }
-    #role-types-modal .role-type-item__info { display: flex !important; flex-direction: column !important; gap: 4px !important; }
-    #role-types-modal .role-type-item__name { font-size: 14px !important; font-weight: 600 !important; color: var(--text) !important; }
-    #role-types-modal .role-type-item__meta { font-size: 12px !important; color: var(--text-muted) !important; }
-    #role-types-modal .role-type-item__actions { display: flex !important; gap: 8px !important; }
+    <style>
+      /* CSS FORÇADO PARA O MODAL DE TIPOS DE PERFIL */
+      #role-types-modal .modal__body { display: flex !important; flex-direction: column !important; gap: 16px !important; }
+      #role-types-modal .role-type-form { display: flex !important; flex-direction: column !important; gap: 16px !important; width: 100% !important; }
+      #role-types-modal .form-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 16px !important; width: 100% !important; }
+      #role-types-modal .field { display: flex !important; flex-direction: column !important; gap: 6px !important; width: 100% !important; }
+      #role-types-modal .field input, #role-types-modal .field select { width: 100% !important; height: 42px !important; padding: 0 12px !important; border-radius: 8px !important; border: 1px solid var(--border-strong) !important; background: var(--surface) !important; color: var(--text) !important; box-sizing: border-box !important; }
+      #role-types-modal .role-type-form__actions { display: flex !important; justify-content: flex-end !important; gap: 12px !important; width: 100% !important; margin-top: 8px !important; padding-bottom: 20px !important; border-bottom: 1px solid var(--border) !important; }
+      #role-types-modal .role-types-list { display: flex !important; flex-direction: column !important; gap: 10px !important; width: 100% !important; max-height: 250px !important; overflow-y: auto !important; padding-right: 4px !important; }
+      #role-types-modal .role-type-item { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; padding: 12px 16px !important; background: var(--surface-2) !important; border: 1px solid var(--border) !important; border-radius: 8px !important; box-sizing: border-box !important; }
+      #role-types-modal .role-type-item__info { display: flex !important; flex-direction: column !important; gap: 4px !important; }
+      #role-types-modal .role-type-item__name { font-size: 14px !important; font-weight: 600 !important; color: var(--text) !important; }
+      #role-types-modal .role-type-item__meta { font-size: 12px !important; color: var(--text-muted) !important; }
+      #role-types-modal .role-type-item__actions { display: flex !important; gap: 8px !important; }
 
-    /* =========================================================
-       CSS FORÇADO PARA O CUSTOM SELECT (DROPDOWN DE PERFIL)
-       ========================================================= */
-    #user-modal .dh-select {
-      position: relative !important;
-      width: 100% !important;
-    }
-    #user-modal .dh-select-trigger {
-      display: flex !important;
-      align-items: center !important;
-      justify-content: space-between !important;
-      width: 100% !important;
-      height: 42px !important;
-      padding: 0 14px !important;
-      background: var(--surface) !important;
-      border: 1px solid var(--border-strong) !important;
-      border-radius: 8px !important;
-      color: var(--text) !important;
-      cursor: pointer !important;
-      font-size: 14px !important;
-      box-sizing: border-box !important;
-    }
-    #user-modal .dh-select-trigger:hover { border-color: var(--accent) !important; }
-    
-    /* Controla a setinha para não ficar gigante */
-    #user-modal .dh-select-trigger svg {
-      width: 16px !important;
-      height: 16px !important;
-      flex-shrink: 0 !important;
-      stroke: var(--text-muted) !important;
-      transition: transform 0.2s !important;
-    }
-    
-    #user-modal .dh-select-menu {
-      display: none !important;
-      position: absolute !important;
-      top: calc(100% + 4px) !important;
-      left: 0 !important;
-      width: 100% !important;
-      max-height: 220px !important;
-      overflow-y: auto !important;
-      background: var(--surface) !important;
-      border: 1px solid var(--border-strong) !important;
-      border-radius: 8px !important;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5) !important;
-      z-index: 99999 !important;
-      padding: 6px !important;
-      box-sizing: border-box !important;
-    }
-    #user-modal .dh-select-menu.is-open {
-      display: block !important;
-    }
-    #user-modal .dh-select-option {
-      padding: 10px 12px !important;
-      cursor: pointer !important;
-      border-radius: 6px !important;
-      font-size: 14px !important;
-      color: var(--text-soft) !important;
-      white-space: nowrap !important;
-      overflow: hidden !important;
-      text-overflow: ellipsis !important;
-    }
-    #user-modal .dh-select-option:hover {
-      background: var(--surface-2) !important;
-      color: var(--text) !important;
-    }
-    #user-modal .dh-select-option.is-selected {
-      background: var(--accent-soft) !important;
-      color: var(--accent-hover) !important;
-    }
+      /* CUSTOM SELECT */
+      #user-modal .dh-select { position: relative !important; width: 100% !important; }
+      #user-modal .dh-select-trigger { display: flex !important; align-items: center !important; justify-content: space-between !important; width: 100% !important; height: 42px !important; padding: 0 14px !important; background: var(--surface) !important; border: 1px solid var(--border-strong) !important; border-radius: 8px !important; color: var(--text) !important; cursor: pointer !important; font-size: 14px !important; box-sizing: border-box !important; }
+      #user-modal .dh-select-trigger:hover { border-color: var(--accent) !important; }
+      #user-modal .dh-select-trigger svg { width: 16px !important; height: 16px !important; flex-shrink: 0 !important; stroke: var(--text-muted) !important; transition: transform 0.2s !important; }
+      #user-modal .dh-select-menu { display: none !important; position: absolute !important; top: calc(100% + 4px) !important; left: 0 !important; width: 100% !important; max-height: 220px !important; overflow-y: auto !important; background: var(--surface) !important; border: 1px solid var(--border-strong) !important; border-radius: 8px !important; box-shadow: 0 10px 25px rgba(0,0,0,0.5) !important; z-index: 99999 !important; padding: 6px !important; box-sizing: border-box !important; }
+      #user-modal .dh-select-menu.is-open { display: block !important; }
+      #user-modal .dh-select-option { padding: 10px 12px !important; cursor: pointer !important; border-radius: 6px !important; font-size: 14px !important; color: var(--text-soft) !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+      #user-modal .dh-select-option:hover { background: var(--surface-2) !important; color: var(--text) !important; }
+      #user-modal .dh-select-option.is-selected { background: var(--accent-soft) !important; color: var(--accent-hover) !important; }
+      #user-modal .modal__body { overflow: visible !important; }
+      #user-modal .modal__dialog { overflow-y: auto !important; max-height: 90vh !important; }
+    </style>
 
-        /* CORREÇÃO DO DROPDOWN CORTADO */
-    #user-modal .modal__body {
-      overflow: visible !important; /* Deixa o dropdown vazar para baixo */
-    }
-    #user-modal .modal__dialog {
-      overflow-y: auto !important; /* Joga a barra de rolagem pro modal inteiro */
-      max-height: 90vh !important;
-    }
+    <script>
+      (function () {
+        try {
+          if (!/[?&]blocked=1/.test(location.search)) {
+            document.documentElement.classList.add("layout-topnav");
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
 
-    
-    /* ... (regras anteriores do role-types-modal) ... */
-    
-    /* CUSTOM SELECT */
-    #user-modal .dh-select { position: relative !important; width: 100% !important; }
-    #user-modal .dh-select-trigger { display: flex !important; align-items: center !important; justify-content: space-between !important; width: 100% !important; height: 42px !important; padding: 0 14px !important; background: var(--surface) !important; border: 1px solid var(--border-strong) !important; border-radius: 8px !important; color: var(--text) !important; cursor: pointer !important; font-size: 14px !important; box-sizing: border-box !important; }
-    #user-modal .dh-select-trigger:hover { border-color: var(--accent) !important; }
-    #user-modal .dh-select-trigger svg { width: 16px !important; height: 16px !important; flex-shrink: 0 !important; stroke: var(--text-muted) !important; transition: transform 0.2s !important; }
-    #user-modal .dh-select-menu { display: none !important; position: absolute !important; top: calc(100% + 4px) !important; left: 0 !important; width: 100% !important; max-height: 220px !important; overflow-y: auto !important; background: var(--surface) !important; border: 1px solid var(--border-strong) !important; border-radius: 8px !important; box-shadow: 0 10px 25px rgba(0,0,0,0.5) !important; z-index: 99999 !important; padding: 6px !important; box-sizing: border-box !important; }
-    #user-modal .dh-select-menu.is-open { display: block !important; }
-    #user-modal .dh-select-option { padding: 10px 12px !important; cursor: pointer !important; border-radius: 6px !important; font-size: 14px !important; color: var(--text-soft) !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
-    #user-modal .dh-select-option:hover { background: var(--surface-2) !important; color: var(--text) !important; }
-    #user-modal .dh-select-option.is-selected { background: var(--accent-soft) !important; color: var(--accent-hover) !important; }
+  <body class="layout-topnav" data-page="management">
+    <a class="skip-link" href="#main">Pular para o conteúdo principal</a>
+    <aside class="sidebar" id="sidebar" aria-label="Menu principal"></aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
 
-    /* NOVO: CORREÇÃO DO DROPDOWN CORTADO */
-    #user-modal .modal__body { overflow: visible !important; }
-    #user-modal .modal__dialog { overflow-y: auto !important; max-height: 90vh !important; }
-  </style>
- 
-
-  <script>
-    (function () {
-      try {
-        if (!/[?&]blocked=1/.test(location.search)) {
-          document.documentElement.classList.add('layout-topnav');
-        }
-      } catch (e) {}
-    })();
-  </script>
-</head>
-
-<body class="layout-topnav" data-page="management">
-
-  <a class="skip-link" href="#main">Pular para o conteúdo principal</a>
-
-  <aside class="sidebar" id="sidebar" aria-label="Menu principal"></aside>
-  <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
-
-  <div class="app__body">
-
-    <header class="topbar">
-      <button type="button" class="icon-btn menu-toggle" id="menu-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17" /></svg>
-      </button>
-      <span class="topbar__brand">DEV HUB</span>
-      <div class="topbar__actions">
-        <button type="button" class="icon-btn" id="notifications-btn" aria-label="Notificações (em breve)" title="Em breve" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5" /><path d="M13.7 20.5a2 2 0 0 1-3.4 0" /></svg>
+    <div class="app__body">
+      <header class="topbar">
+        <button type="button" class="icon-btn menu-toggle" id="menu-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17" /></svg>
         </button>
-        <div class="user-menu">
-          <button type="button" class="user-menu__trigger" id="user-menu-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="user-menu-panel">
-            <span class="avatar" id="user-avatar" aria-hidden="true">–</span>
-            <span class="user-menu__meta"><span class="user-menu__name" id="user-name">Carregando…</span><span class="user-menu__role" id="user-role"></span></span>
-            <svg class="user-menu__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        <span class="topbar__brand">DEV HUB</span>
+        <div class="topbar__actions">
+          <button type="button" class="icon-btn" id="notifications-btn" aria-label="Notificações (em breve)" title="Em breve" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5" /><path d="M13.7 20.5a2 2 0 0 1-3.4 0" /></svg>
           </button>
-          <div class="user-menu__panel" id="user-menu-panel" role="menu" hidden>
-            <a class="menu-item" role="menuitem" href="configuracoes.html">Configurações</a>
-            <div class="menu-item__sep" role="separator"></div>
-            <button type="button" class="menu-item menu-item--danger" role="menuitem" data-action="logout">Sair</button>
-          </div>
-        </div>
-      </div>
-    </header>
-
-    <main class="content" id="main">
-      <div id="global-alert" class="alert" role="alert" hidden></div>
-
-      <div class="page-head">
-        <p class="page-head__eyebrow"><span id="greeting-name">Olá</span><span class="role-badge" id="greeting-role" hidden></span></p>
-        <h1 class="page-head__title">Gestão</h1>
-        <p class="page-head__sub">Gerencie os usuários e acessos da sua organização.</p>
-      </div>
-
-      <section class="stats stats--three" aria-label="Resumo de usuários">
-        <article class="stat">
-          <div class="stat__top"><span class="stat__label">Total de usuários</span><span class="stat__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20" /><circle cx="9" cy="7.5" r="3.5" /><path d="M22 20v-1.5a4 4 0 0 0-3-3.87" /><path d="M16.5 4.13a4 4 0 0 1 0 7.75" /></svg></span></div>
-          <p class="stat__value" id="stat-total">—</p>
-        </article>
-        <article class="stat">
-          <div class="stat__top"><span class="stat__label">Ativos</span><span class="stat__icon stat__icon--success" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg></span></div>
-          <p class="stat__value" id="stat-active">—</p>
-        </article>
-        <article class="stat">
-          <div class="stat__top"><span class="stat__label">Inativos</span><span class="stat__icon stat__icon--danger" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M15 9l-6 6M9 9l6 6" /></svg></span></div>
-          <p class="stat__value" id="stat-inactive">—</p>
-        </article>
-      </section>
-
-      <section class="panel" aria-labelledby="users-title">
-        <div class="panel__head toolbar">
-          <div class="toolbar__info">
-            <h2 class="panel__title" id="users-title">Usuários da organização</h2>
-            <p class="panel__sub" id="users-count">Carregando…</p>
-          </div>
-          <div class="toolbar__actions">
-            <button type="button" class="btn btn--ghost" id="role-types-open-btn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:16px;height:16px"><path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
-              <span>Tipos de perfil</span>
+          <div class="user-menu">
+            <button type="button" class="user-menu__trigger" id="user-menu-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="user-menu-panel">
+              <span class="avatar" id="user-avatar" aria-hidden="true">–</span>
+              <span class="user-menu__meta"><span class="user-menu__name" id="user-name">Carregando…</span><span class="user-menu__role" id="user-role"></span></span>
+              <svg class="user-menu__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
             </button>
-            <button type="button" class="btn btn--primary" id="new-user-btn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:16px;height:16px"><path d="M12 5v14M5 12h14" /></svg>
-              <span>Novo usuário</span>
-            </button>
+            <div class="user-menu__panel" id="user-menu-panel" role="menu" hidden>
+              <a class="menu-item" role="menuitem" href="configuracoes.html">Configurações</a>
+              <div class="menu-item__sep" role="separator"></div>
+              <button type="button" class="menu-item menu-item--danger" role="menuitem" data-action="logout">Sair</button>
+            </div>
           </div>
         </div>
-
-        <div id="users-loading" class="state-block" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span><p>Carregando usuários…</p></div>
-        <div id="users-empty" class="state-block" hidden>
-          <div class="state-block__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20" /><circle cx="9" cy="7.5" r="3.5" /><path d="M22 20v-1.5a4 4 0 0 0-3-3.87" /><path d="M16.5 4.13a4 4 0 0 1 0 7.75" /></svg></div>
-          <h3 id="users-empty-title">Nenhum usuário cadastrado ainda.</h3>
-          <p id="users-empty-text">Use o botão acima para adicionar o primeiro usuário.</p>
-        </div>
-
-        <div class="table-wrap" id="users-table-wrap" hidden>
-          <table>
-            <caption class="sr-only">Lista de usuários da sua organização</caption>
-            <thead><tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Login</th><th scope="col">Perfil</th><th scope="col">Status</th><th scope="col">Cadastro</th><th scope="col" class="cell--num">Ações</th></tr></thead>
-            <tbody id="users-body"></tbody>
-          </table>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <!-- MODAL: NOVO USUÁRIO -->
-  <div class="modal" id="user-modal" hidden>
-    <div class="modal__backdrop" data-close-modal></div>
-    <div class="modal__dialog modal__dialog--lg" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
-      <header class="modal__head">
-        <h2 class="modal__title" id="user-modal-title">Criar novo usuário</h2>
-        <button type="button" class="icon-btn modal__close" aria-label="Fechar" data-close-modal><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
       </header>
 
-      <form id="user-form" class="modal__body" novalidate>
-        <div class="field">
-          <label for="user-form-name">Nome completo *</label>
-          <input type="text" id="user-form-name" autocomplete="name" required maxlength="150" />
+      <main class="content" id="main">
+        <div id="global-alert" class="alert" role="alert" hidden></div>
+
+        <div class="page-head">
+          <p class="page-head__eyebrow"><span id="greeting-name">Olá</span><span class="role-badge" id="greeting-role" hidden></span></p>
+          <h1 class="page-head__title">Gestão</h1>
+          <p class="page-head__sub">Gerencie os usuários e acessos da sua organização.</p>
         </div>
 
-        <div class="field">
-          <label for="user-password">Senha inicial (PIN) *</label>
-          <div class="field__control">
-            <input type="password" id="user-password" autocomplete="new-password" required minlength="6" maxlength="6" inputmode="numeric" placeholder="Apenas 6 números" />
-            <button type="button" class="pw-toggle" data-pw-toggle="user-password" aria-label="Mostrar senha" aria-pressed="false">
-              <svg class="pw-toggle__icon pw-toggle__icon--show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /></svg>
-              <svg class="pw-toggle__icon pw-toggle__icon--hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 5.7A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.2 4.1" /><path d="M6.3 6.3A17 17 0 0 0 2.5 12S6 18.5 12 18.5a9.4 9.4 0 0 0 4.2-.95" /><path d="m3 3 18 18" /></svg>
-            </button>
+        <section class="stats stats--three" aria-label="Resumo de usuários">
+          <article class="stat">
+            <div class="stat__top"><span class="stat__label">Total de usuários</span><span class="stat__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20" /><circle cx="9" cy="7.5" r="3.5" /><path d="M22 20v-1.5a4 4 0 0 0-3-3.87" /><path d="M16.5 4.13a4 4 0 0 1 0 7.75" /></svg></span></div>
+            <p class="stat__value" id="stat-total">—</p>
+          </article>
+          <article class="stat">
+            <div class="stat__top"><span class="stat__label">Ativos</span><span class="stat__icon stat__icon--success" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg></span></div>
+            <p class="stat__value" id="stat-active">—</p>
+          </article>
+          <article class="stat">
+            <div class="stat__top"><span class="stat__label">Inativos</span><span class="stat__icon stat__icon--danger" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M15 9l-6 6M9 9l6 6" /></svg></span></div>
+            <p class="stat__value" id="stat-inactive">—</p>
+          </article>
+        </section>
+
+        <section class="panel" aria-labelledby="users-title">
+          <div class="panel__head toolbar">
+            <div class="toolbar__info">
+              <h2 class="panel__title" id="users-title">Usuários da organização</h2>
+              <p class="panel__sub" id="users-count">Carregando…</p>
+            </div>
+            <div class="toolbar__actions">
+              <button type="button" class="btn btn--ghost" id="role-types-open-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 16px; height: 16px"><path d="M12 2 2 7l10 5 10-5z" /><path d="m2 17 10 5 10-5" /><path d="m2 12 10 5 10-5" /></svg>
+                <span>Tipos de perfil</span>
+              </button>
+              <button type="button" class="btn btn--primary" id="new-user-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 16px; height: 16px"><path d="M12 5v14M5 12h14" /></svg>
+                <span>Novo usuário</span>
+              </button>
+            </div>
           </div>
-          <p class="field__hint">Digite 6 números. Esta será a senha de acesso do funcionário.</p>
-        </div>
 
-        <div class="field">
-          <label for="user-form-role">Perfil *</label>
-          <div class="dh-select" id="user-role-select">
-            <button type="button" class="dh-select-trigger">
-              <span>Selecione um perfil…</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
-            <div class="dh-select-menu"></div>
-            <input type="hidden" id="user-form-role" required />
+          <div id="users-loading" class="state-block" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span><p>Carregando usuários…</p></div>
+          <div id="users-empty" class="state-block" hidden>
+            <div class="state-block__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20" /><circle cx="9" cy="7.5" r="3.5" /><path d="M22 20v-1.5a4 4 0 0 0-3-3.87" /><path d="M16.5 4.13a4 4 0 0 1 0 7.75" /></svg></div>
+            <h3 id="users-empty-title">Nenhum usuário cadastrado ainda.</h3>
+            <p id="users-empty-text">Use o botão acima para adicionar o primeiro usuário.</p>
           </div>
-          <p class="field__hint">O perfil define as permissões. Tipos personalizados herdam o papel base.</p>
-        </div>
 
-        <p id="user-form-feedback" class="feedback feedback--error" role="alert" aria-live="polite" hidden></p>
-
-        <footer class="modal__foot">
-          <button type="button" class="btn btn--ghost" data-close-modal>Cancelar</button>
-          <button type="submit" class="btn btn--primary" id="user-save-btn"><span class="btn__label">Criar usuário</span><span class="btn__spinner" aria-hidden="true"></span></button>
-        </footer>
-      </form>
+          <div class="table-wrap" id="users-table-wrap" hidden>
+            <table>
+              <caption class="sr-only">Lista de usuários da sua organização</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Nome</th>
+                  <th scope="col">E-mail</th>
+                  <th scope="col">Login</th>
+                  <th scope="col">Perfil</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Cadastro</th>
+                  <th scope="col" class="cell--num">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="users-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
     </div>
-  </div>
 
-  <!-- MODAL: TIPOS DE PERFIL -->
-  <div class="modal" id="role-types-modal" hidden>
-    <div class="modal__backdrop" data-close-modal></div>
-    <div class="modal__dialog modal__dialog--lg" role="dialog" aria-modal="true" aria-labelledby="role-types-title">
-      <header class="modal__head">
-        <h2 class="modal__title" id="role-types-title">Tipos de perfil</h2>
-        <button type="button" class="icon-btn modal__close" aria-label="Fechar" data-close-modal><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
-      </header>
+    <!-- MODAL: NOVO USUÁRIO / EDITAR -->
+   
 
-      <div class="modal__body">
-        <p class="confirm-text" style="background: var(--surface-2); padding: 12px; border-radius: 8px; margin-bottom: 20px; font-size: 13px;">Crie tipos como <strong>Líder</strong>, <strong>Encarregado</strong> ou <strong>Supervisor</strong>. Cada tipo herda as permissões de um papel base.</p>
+    <!-- MODAL: NOVO USUÁRIO / EDITAR (MASSIVE) -->
+    <div class="modal" id="user-modal" hidden>
+      <div class="modal__backdrop" data-close-modal></div>
+      <div class="modal__dialog" style="max-width: 900px; width: 90vw; max-height: 90vh; display: flex; flex-direction: column; padding: 0; background: var(--surface); border-radius: 16px; overflow: hidden;" role="dialog" aria-modal="true">
+        
+        <header class="modal__head" style="padding: 24px; border-bottom: 1px solid var(--border); flex-shrink: 0;">
+          <div>
+            <h2 class="modal__title" id="user-modal-title">Editar Usuário</h2>
+            <p style="margin:4px 0 0; font-size:13px; color:var(--text-muted);" id="user-modal-subtitle">Gerencie dados e permissões.</p>
+          </div>
+          <button type="button" class="icon-btn modal__close" aria-label="Fechar" data-close-modal><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+        </header>
 
-        <form id="role-type-form" class="role-type-form" novalidate style="margin-bottom: 24px;">
-          <input type="hidden" id="role-type-id" />
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
-            <div class="field">
-              <label for="role-type-label" style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; display: block;">Nome exibido *</label>
-              <input type="text" id="role-type-label" maxlength="40" required placeholder="Ex.: Líder de turno" style="width: 100%; height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);" />
+        <!-- TABS -->
+        <div style="display: flex; border-bottom: 1px solid var(--border); padding: 0 24px; flex-shrink: 0; background: var(--surface-2);">
+          <button type="button" class="um-tab is-active" data-tab="dados" style="padding: 16px 20px; border: none; background: transparent; font-weight: 600; font-size: 14px; color: var(--accent); border-bottom: 2px solid var(--accent); cursor: pointer; transition: 0.2s;">Dados do Usuário</button>
+          <button type="button" class="um-tab" data-tab="permissoes" style="padding: 16px 20px; border: none; background: transparent; font-weight: 600; font-size: 14px; color: var(--text-muted); border-bottom: 2px solid transparent; cursor: pointer; transition: 0.2s;">Permissões do Perfil</button>
+        </div>
+
+        <form id="user-form" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column;" novalidate>
+          
+          <!-- ABA 1: DADOS -->
+          <div id="um-pane-dados" style="padding: 24px; display: flex; flex-direction: column; gap: 24px;">
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+              <div class="field">
+                <label for="user-form-name">Nome completo *</label>
+                <input type="text" id="user-form-name" required maxlength="150" style="height: 48px;" />
+              </div>
+              <div class="field">
+                <label for="user-email">E-mail *</label>
+                <input type="email" id="user-email" required maxlength="150" placeholder="email@empresa.com" style="height: 48px;" />
+              </div>
             </div>
-            <div class="field">
-              <label for="role-type-base" style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; display: block;">Permissões (papel base) *</label>
-              <select id="role-type-base" required style="width: 100%; height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);">
-                <option value="user">Funcionário</option>
-                <option value="gestor">Gestor</option>
-                <option value="admin">Administrador</option>
-              </select>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+              <div class="field">
+                <label for="user-login">Login de Acesso (5 dígitos)</label>
+                <input type="text" id="user-login" maxlength="5" inputmode="numeric" placeholder="00001" style="height: 48px; font-family: monospace; font-size: 18px; letter-spacing: 4px; font-weight: 700;" />
+                <p class="field__hint">Este é o número que o funcionário usará para logar.</p>
+              </div>
+              <div class="field">
+                <label for="user-password">Senha (PIN)</label>
+                <div class="field__control">
+                  <input type="password" id="user-password" maxlength="6" inputmode="numeric" placeholder="Deixe em branco para manter" style="height: 48px;" />
+                  <button type="button" class="pw-toggle" data-pw-toggle="user-password" aria-label="Mostrar senha"><svg class="pw-toggle__icon pw-toggle__icon--show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /></svg></button>
+                </div>
+                <p class="field__hint" id="pwd-hint">Digite 6 números.</p>
+              </div>
             </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px;">
+              <div class="field" id="user-company-field" hidden>
+                <label for="user-company-select">Empresa *</label>
+                <div class="dh-select" id="user-company-select">
+                  <button type="button" class="dh-select-trigger" style="height: 48px;"><span>Selecione…</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+                  <div class="dh-select-menu"></div>
+                  <input type="hidden" id="user-form-company" required />
+                </div>
+              </div>
+              <div class="field">
+                <label for="user-form-role">Perfil *</label>
+                <div class="dh-select" id="user-role-select">
+                  <button type="button" class="dh-select-trigger" style="height: 48px;"><span>Selecione…</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+                  <div class="dh-select-menu"></div>
+                  <input type="hidden" id="user-form-role" required />
+                </div>
+              </div>
+              <div class="field">
+                <label for="user-status">Status</label>
+                <select id="user-status" style="width: 100%; height: 48px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 14px;">
+                  <option value="active">Ativo</option>
+                  <option value="inactive">Inativo</option>
+                  <option value="vacation">Em Férias</option>
+                </select>
+              </div>
+            </div>
+
           </div>
-          <div class="field" style="margin-bottom: 16px;">
-            <label for="role-type-slug" style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; display: block;">Identificador interno</label>
-            <input type="text" id="role-type-slug" maxlength="40" placeholder="Ex.: lider-turno" style="width: 100%; height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); text-transform: lowercase;" />
-            <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Gerado automaticamente a partir do nome. Use apenas letras, números e hífen.</p>
+
+          <!-- ABA 2: PERMISSÕES -->
+          <div id="um-pane-permissoes" style="padding: 24px; display: none; flex-direction: column; gap: 20px;">
+             <div style="display:flex; justify-content:space-between; align-items:center; background: var(--surface-2); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+                <div>
+                   <h3 style="margin:0; font-size:16px; font-weight: 600;">Permissões Herdadas</h3>
+                   <p style="margin:4px 0 0; font-size:13px; color:var(--text-muted);">Estas permissões são definidas pelo <strong>Perfil</strong> selecionado na aba anterior.</p>
+                </div>
+                <span class="badge badge--muted" style="font-size: 12px;">Somente Leitura</span>
+             </div>
+             
+             <div id="um-permissions-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px;">
+                <!-- Injetado via JS -->
+             </div>
           </div>
-          <p id="role-type-feedback" class="feedback feedback--error" role="alert" aria-live="polite" hidden></p>
-          <div style="display: flex; justify-content: flex-end; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 24px;">
-            <button type="button" class="btn btn--ghost" id="role-type-cancel-btn" hidden>Cancelar edição</button>
-            <button type="submit" class="btn btn--primary" id="role-type-save-btn" style="padding: 0 24px; height: 40px;"><span class="btn__label">Adicionar</span><span class="btn__spinner" aria-hidden="true"></span></button>
-          </div>
+
+          <footer class="modal__foot" style="padding: 20px 24px; border-top: 1px solid var(--border); margin-top: auto; flex-shrink: 0; background: var(--surface); justify-content: space-between;">
+            <button type="button" class="btn btn--ghost" data-close-modal>Cancelar</button>
+            <button type="submit" class="btn btn--primary" id="user-save-btn" style="height: 44px; padding: 0 24px;">
+              <span class="btn__label">Salvar Alterações</span><span class="btn__spinner" aria-hidden="true"></span>
+            </button>
+          </footer>
         </form>
-
-        <div class="role-types-list" id="role-types-list" role="status" aria-live="polite">
-          <div class="state-block state-block--compact"><span class="spinner" aria-hidden="true"></span><p>Carregando tipos…</p></div>
-        </div>
-        <footer class="modal__foot" style="margin-top: 20px;"><button type="button" class="btn btn--ghost" data-close-modal>Fechar</button></footer>
       </div>
     </div>
-  </div>
-
-  <!-- MODAL: CONFIRMAR AÇÃO -->
-  <div class="modal" id="confirm-modal" hidden>
-    <div class="modal__backdrop" data-close-modal></div>
-    <div class="modal__dialog modal__dialog--sm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
-      <header class="modal__head">
-        <h2 class="modal__title" id="confirm-title">Confirmar</h2>
-        <button type="button" class="icon-btn modal__close" aria-label="Fechar" data-close-modal><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
-      </header>
-      <div class="modal__body">
-        <p id="confirm-text" class="confirm-text">Tem certeza que deseja continuar?</p>
-        <footer class="modal__foot">
-          <button type="button" class="btn btn--ghost" data-close-modal>Cancelar</button>
-          <button type="button" class="btn btn--danger" id="confirm-action-btn"><span class="btn__label">Confirmar</span><span class="btn__spinner" aria-hidden="true"></span></button>
-        </footer>
-      </div>
-    </div>
-  </div>
-
-  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
-
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/supabase.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/permissions.js"></script>
-  <script src="js/ui-confirm.js"></script>
-  <script src="js/access-guard.js"></script>
-
-  <script src="js/nav/config.js"></script>
-  <script src="js/nav/state.js"></script>
-  <script src="js/nav/roles.js"></script>
-  <script src="js/nav/styles.js"></script>
-  <script src="js/nav/permission-modal.js"></script>
-  <script src="js/nav/tabs.js"></script>
-  <script src="js/nav/module-menu.js"></script>
-  <script src="js/nav/notifications.js"></script>
-  <script src="js/nav/user-menu.js"></script>
-  <script src="js/nav/favorites-modal.js"></script>
-  <script src="js/nav/search.js"></script>
-  <script src="js/nav/org-switcher.js"></script>
-  <script src="js/nav/bar.js"></script>
-  <script src="js/nav/favorites.js"></script>
-  <script src="js/nav/main.js"></script>
   
-  <script src="js/custom-select.js"></script>
 
-  <script src="js/gestao/state.js"></script>
-  <script src="js/gestao/utils.js"></script>
-  <script src="js/gestao/guard.js"></script>
-  <script src="js/gestao/session.js"></script>
-  <script src="js/gestao/nav.js"></script>
-  <script src="js/gestao/members.js"></script>
-  <script src="js/gestao/user-modal.js"></script>
-  <script src="js/gestao/role-types.js"></script>
-  <script src="js/gestao/confirm-modal.js"></script>
-  <script src="js/gestao/main.js"></script>
-</body>
+    <!-- MODAL: TIPOS DE PERFIL -->
+    <div class="modal" id="role-types-modal" hidden>
+      <div class="modal__backdrop" data-close-modal></div>
+      <div class="modal__dialog modal__dialog--lg" role="dialog" aria-modal="true" aria-labelledby="role-types-title">
+        <header class="modal__head">
+          <h2 class="modal__title" id="role-types-title">Tipos de perfil</h2>
+          <button type="button" class="icon-btn modal__close" aria-label="Fechar" data-close-modal><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+        </header>
+
+        <div class="modal__body">
+          <p class="confirm-text" style="background: var(--surface-2); padding: 12px; border-radius: 8px; margin-bottom: 20px; font-size: 13px;">Crie tipos como <strong>Líder</strong>, <strong>Encarregado</strong> ou <strong>Supervisor</strong>. Cada tipo herda as permissões de um papel base.</p>
+
+          <form id="role-type-form" class="role-type-form" novalidate style="margin-bottom: 24px;">
+            <input type="hidden" id="role-type-id" />
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+              <div class="field">
+                <label for="role-type-label" style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; display: block;">Nome exibido *</label>
+                <input type="text" id="role-type-label" maxlength="40" required placeholder="Ex.: Líder de turno" style="width: 100%; height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);" />
+              </div>
+              <div class="field">
+                <label for="role-type-base" style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; display: block;">Permissões (papel base) *</label>
+                <select id="role-type-base" required style="width: 100%; height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);">
+                  <option value="user">Funcionário</option>
+                  <option value="gestor">Gestor</option>
+                  <option value="admin">Administrador</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom: 16px;">
+              <label for="role-type-slug" style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; display: block;">Identificador interno</label>
+              <input type="text" id="role-type-slug" maxlength="40" placeholder="Ex.: lider-turno" style="width: 100%; height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); text-transform: lowercase;" />
+              <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Gerado automaticamente a partir do nome. Use apenas letras, números e hífen.</p>
+            </div>
+            <p id="role-type-feedback" class="feedback feedback--error" role="alert" aria-live="polite" hidden></p>
+            <div style="display: flex; justify-content: flex-end; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 24px;">
+              <button type="button" class="btn btn--ghost" id="role-type-cancel-btn" hidden>Cancelar edição</button>
+              <button type="submit" class="btn btn--primary" id="role-type-save-btn" style="padding: 0 24px; height: 40px;"><span class="btn__label">Adicionar</span><span class="btn__spinner" aria-hidden="true"></span></button>
+            </div>
+          </form>
+
+          <div class="role-types-list" id="role-types-list" role="status" aria-live="polite">
+            <div class="state-block state-block--compact"><span class="spinner" aria-hidden="true"></span><p>Carregando tipos…</p></div>
+          </div>
+          <footer class="modal__foot" style="margin-top: 20px;"><button type="button" class="btn btn--ghost" data-close-modal>Fechar</button></footer>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: CONFIRMAR AÇÃO -->
+    <div class="modal" id="confirm-modal" hidden>
+      <div class="modal__backdrop" data-close-modal></div>
+      <div class="modal__dialog modal__dialog--sm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+        <header class="modal__head">
+          <h2 class="modal__title" id="confirm-title">Confirmar</h2>
+          <button type="button" class="icon-btn modal__close" aria-label="Fechar" data-close-modal><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+        </header>
+        <div class="modal__body">
+          <p id="confirm-text" class="confirm-text">Tem certeza que deseja continuar?</p>
+          <footer class="modal__foot">
+            <button type="button" class="btn btn--ghost" data-close-modal>Cancelar</button>
+            <button type="button" class="btn btn--danger" id="confirm-action-btn"><span class="btn__label">Confirmar</span><span class="btn__spinner" aria-hidden="true"></span></button>
+          </footer>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/permissions.js"></script>
+    <script src="js/ui-confirm.js"></script>
+    <script src="js/access-guard.js"></script>
+
+    <script src="js/nav/config.js"></script>
+    <script src="js/nav/state.js"></script>
+    <script src="js/nav/roles.js"></script>
+    <script src="js/nav/styles.js"></script>
+    <script src="js/nav/permission-modal.js"></script>
+    <script src="js/nav/tabs.js"></script>
+    <script src="js/nav/module-menu.js"></script>
+    <script src="js/nav/notifications.js"></script>
+    <script src="js/nav/user-menu.js"></script>
+    <script src="js/nav/favorites-modal.js"></script>
+    <script src="js/nav/search.js"></script>
+    <script src="js/nav/org-switcher.js"></script>
+    <script src="js/nav/bar.js"></script>
+    <script src="js/nav/favorites.js"></script>
+    <script src="js/nav/main.js"></script>
+
+    <script src="js/custom-select.js"></script>
+
+    <script src="js/gestao/state.js"></script>
+    <script src="js/gestao/utils.js"></script>
+    <script src="js/gestao/guard.js"></script>
+    <script src="js/gestao/session.js"></script>
+    <script src="js/gestao/nav.js"></script>
+    <script src="js/gestao/members.js"></script>
+    <script src="js/gestao/user-modal.js"></script>
+    <script src="js/gestao/role-types.js"></script>
+    <script src="js/gestao/confirm-modal.js"></script>
+    <script src="js/gestao/main.js"></script>
+  </body>
 </html>
