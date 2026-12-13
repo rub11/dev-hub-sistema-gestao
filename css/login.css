@@ -1,5 +1,5 @@
 /* =========================================================
-   DEV HUB · TELA DE LOGIN (SPLIT-SCREEN COM IDENTIDADE LARANJA)
+   LUMEN · TELA DE LOGIN (SPLIT-SCREEN PREMIUM)
    ========================================================= */
 
 html, body.login-page {
@@ -8,253 +8,286 @@ html, body.login-page {
   margin: 0;
   padding: 0;
   overflow: hidden; 
-  background: #ffffff;
-}
-
-.login-page {
-  display: flex;
+  background-color: #0a0f16;
   font-family: 'Inter', sans-serif;
 }
 
-.login {
-  display: flex;
-  width: 100%;
+.login-wrapper {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  width: 100vw;
   height: 100vh;
-  height: 100dvh;
 }
 
 /* =========================================================
-   LADO ESQUERDO: FORMULÁRIO
+   LADO ESQUERDO: VISUAL / ARTE
    ========================================================= */
-.login__panel {
-  flex: 1;
+.login-visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end; /* Joga o texto para baixo */
+  padding: 48px;
+  background-color: #0a0f16;
+  overflow: hidden;
+}
+
+/* A imagem grande agora é um link clicável */
+.visual-bg-link {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  z-index: 0;
+  transform: scale(1.1); /* Zoom sutil na raposa */
+  display: block;
+  cursor: pointer;
+  transition: transform 0.5s ease;
+}
+
+.visual-bg-link:hover {
+  transform: scale(1.15); /* Efeito de zoom ao passar o mouse */
+}
+
+.visual-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(to bottom, rgba(10, 15, 22, 0.1) 0%, rgba(10, 15, 22, 0.95) 100%);
+  z-index: 1;
+  pointer-events: none; /* Permite que o clique passe para o link */
+}
+
+.visual-content {
+  position: relative;
+  z-index: 2;
+  max-width: 500px;
+  margin-bottom: 20px; /* Ajuste fino para não colar no rodapé */
+  pointer-events: none; /* Permite que o clique passe para o link, se necessário */
+}
+
+.visual-content h2 {
+  font-size: 48px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.1;
+  margin: 0 0 16px 0;
+  letter-spacing: -0.03em;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.5); /* Sombra no texto para garantir leitura */
+}
+
+.visual-content p {
+  font-size: 16px;
+  color: #8b95a7;
+  line-height: 1.6;
+  margin: 0;
+  min-height: 50px;
+  text-shadow: 0 1px 5px rgba(0,0,0,0.5);
+}
+
+.visual-indicators {
+  display: flex;
+  gap: 8px;
+  margin-top: 32px;
+}
+
+.indicator {
+  width: 24px;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  transition: all 0.3s ease;
+}
+
+.indicator.active {
+  background: #F97316;
+  width: 40px;
+}
+
+/* =========================================================
+   LADO DIREITO: FORMULÁRIO
+   ========================================================= */
+.login-content {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #ffffff;
-  padding: 40px;
-  overflow-y: auto; 
+  background: #0a0f16;
+  padding: 48px;
 }
 
-.login__panel-inner {
+.form-container {
   width: 100%;
-  max-width: 380px;
-}
-
-.login__header {
-  margin-bottom: 40px;
-  text-align: center;
-}
-
-.login__title {
-  font-size: 28px;
-  font-weight: 800;
-  color: #111827;
-  margin-bottom: 8px;
-  letter-spacing: 0.05em;
-}
-
-.login__subtitle {
-  font-size: 14px;
-  color: #6b7280;
-}
-
-/* =========================================================
-   INPUTS (APENAS LINHA INFERIOR)
-   ========================================================= */
-.login__form {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-.login-page .field label {
-  font-size: 11px;
-  font-weight: 700;
-  color: #6b7280;
-  margin-bottom: 6px;
-  display: block;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.login-page .field__control {
-  position: relative;
-  border-bottom: 1px solid #d1d5db;
-  transition: border-color 200ms ease;
-  padding-bottom: 8px;
-}
-
-/* LINHA DE FOCO LARANJA */
-.login-page .field__control:focus-within {
-  border-bottom: 2px solid #F97316; 
-}
-
-.login-page .field input,
-.login-page .field select {
-  background: transparent !important;
-  border: none !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  padding: 4px 0 !important;
-  height: 32px !important;
-  font-size: 15px !important;
-  color: #111827 !important; /* Texto escuro */
-  width: 100%;
-  font-family: inherit;
-}
-
-.login-page .field input::placeholder {
-  color: #9ca3af;
-}
-
-.login-page .field input:focus { outline: none; }
-
-/* Botão de olho (Mostrar Senha) */
-.login-page .pw-toggle {
-  position: absolute;
-  right: 0;
-  top: 4px;
-  background: transparent;
-  border: none;
-  color: #9ca3af;
-  cursor: pointer;
-  padding: 0;
-}
-.login-page .pw-toggle:hover { color: #F97316; }
-.login-page .pw-toggle svg { width: 20px; height: 20px; }
-.login-page .pw-toggle__icon--hide { display: none; }
-.login-page .pw-toggle[aria-pressed="true"] .pw-toggle__icon--show { display: none; }
-.login-page .pw-toggle[aria-pressed="true"] .pw-toggle__icon--hide { display: block; }
-
-/* Botão Entrar (Laranja da Logo) */
-.login-page .btn--primary {
-  background: #F97316; 
-  color: #ffffff;
-  height: 48px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  margin-top: 10px;
-  transition: background 200ms ease, transform 200ms ease, box-shadow 200ms ease;
-  border: none;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3); 
-}
-.login-page .btn--primary:hover {
-  background: #EA580C; 
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(249, 115, 22, 0.4);
-}
-
-/* Rodapé */
-.login__footer {
-  margin-top: 40px;
-  text-align: center;
-}
-.login__footer p {
-  font-size: 13px;
-  color: #6b7280;
-}
-.login__footer a {
-  color: #F97316; 
-  font-weight: 600;
-  text-decoration: none;
-}
-.login__footer a:hover {
-  text-decoration: underline;
-  color: #EA580C;
-}
-
-/* =========================================================
-   LADO DIREITO: IMAGEM E DECORAÇÃO
-   ========================================================= */
-.login__aside {
-  flex: 1.2; 
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  padding: 60px;
-  background-color: #050505; 
-}
-
-.login__aside-img {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  z-index: 1;
-}
-
-/* Filtro escuro por cima da imagem para destacar o texto */
-.login__aside-overlay {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, transparent 100%);
-  padding: 40px;
-  border-radius: 16px;
-  margin: -20px; 
-}
-
-.login__aside-content {
   max-width: 400px;
 }
 
-.login__aside-content h2 {
+.login-header {
+  margin-bottom: 40px;
+}
+
+.login-title {
   font-size: 32px;
-  font-weight: 800;
+  font-weight: 700;
   color: #ffffff;
-  margin-bottom: 12px;
-  line-height: 1.2;
+  margin: 0 0 12px 0;
   letter-spacing: -0.02em;
 }
 
-.login__aside-content p {
+.login-subtitle {
   font-size: 15px;
-  color: #d1d5db;
-  line-height: 1.6;
+  color: #8b95a7;
+  margin: 0;
 }
 
 /* =========================================================
-   RESPONSIVIDADE (MOBILE)
+   INPUTS MODERNOS
+   ========================================================= */
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: #11161d;
+  border: 1px solid #232a35;
+  border-radius: 12px;
+  height: 56px;
+  padding: 0 16px;
+  transition: all 0.2s ease;
+  box-sizing: border-box; 
+}
+
+.input-group:focus-within {
+  border-color: #F97316;
+  background: #161c24;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.15); 
+}
+
+.input-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  margin-right: 14px;
+  flex-shrink: 0;
+}
+
+.input-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.input-group input {
+  flex: 1;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  color: #ffffff !important;
+  font-size: 15px;
+  font-family: inherit;
+  height: 100%;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+}
+
+.input-group input::placeholder {
+  color: #4b5563;
+}
+
+/* FIX DO AZUL DO CHROME */
+input:-webkit-autofill,
+input:-webkit-autofill:hover, 
+input:-webkit-autofill:focus, 
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 30px #11161d inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  transition: background-color 5000s ease-in-out 0s;
+  caret-color: #ffffff;
+}
+
+.pw-toggle {
+  background: transparent;
+  border: none;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+  transition: color 0.2s;
+  flex-shrink: 0;
+}
+
+.pw-toggle:hover {
+  color: #F97316;
+}
+
+.pw-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+
+.pw-toggle__icon--hide { display: none; }
+.pw-toggle[aria-pressed="true"] .pw-toggle__icon--show { display: none; }
+.pw-toggle[aria-pressed="true"] .pw-toggle__icon--hide { display: block; }
+
+/* =========================================================
+   BOTÃO PRINCIPAL
+   ========================================================= */
+.btn--primary {
+  background: #F97316; 
+  color: #ffffff;
+  height: 56px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  margin-top: 12px;
+  transition: background 0.2s ease, transform 0.1s ease;
+  border: none;
+  cursor: pointer;
+  width: 100%;
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.2); 
+}
+
+.btn--primary:hover {
+  background: #EA580C; 
+  transform: translateY(-1px);
+}
+
+.btn--primary:active {
+  transform: translateY(1px);
+}
+
+.feedback {
+  font-size: 13px;
+  padding: 14px;
+  border-radius: 8px;
+  text-align: center;
+  margin: 0;
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+/* =========================================================
+   RESPONSIVIDADE
    ========================================================= */
 @media (max-width: 900px) {
-  .login__aside {
-    display: none; 
+  .login-wrapper {
+    grid-template-columns: 1fr;
   }
-  .login__panel {
+  
+  .login-visual {
+    display: none;
+  }
+  
+  .login-content {
     padding: 24px;
   }
-}
-
-/* =========================================================
-   FIX DEFINITIVO DO SELECT (SEM AZUL E SEM QUEBRAR O DESIGN)
-   ========================================================= */
-.login-page .field select {
-  /* Mantém o visual de "linha embaixo" transparente */
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-  
-  /* MÁGICA: Força o navegador a usar o Laranja no destaque em vez do Azul */
-  accent-color: #F97316 !important; 
-  color-scheme: light !important; /* Mantém o input claro para combinar com a tela */
-  
-  /* Coloca uma setinha personalizada alinhada à direita */
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
-  background-repeat: no-repeat;
-  background-position: right 0px center;
-  background-size: 16px;
-}
-
-/* Força a lista de opções a ficar escura e elegante */
-.login-page .field select option {
-  background-color: #14171b !important;
-  color: #ffffff !important;
-  padding: 12px !important;
-  font-size: 14.5px !important;
 }

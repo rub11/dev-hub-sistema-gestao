@@ -31,37 +31,24 @@
     },
 
     _purgeLocalContext() {
-      try { localStorage.removeItem('devhub_user'); } catch (e) { /* ignora */ }
-      try { sessionStorage.removeItem('devhub_user'); } catch (e) { /* ignora */ }
+      try { localStorage.removeItem('devhub_user'); } catch (e) { }
+      try { sessionStorage.removeItem('devhub_user'); } catch (e) { }
     },
 
     _persistLocalContext(ctx) {
       const serialized = JSON.stringify(ctx);
-      try {
-        localStorage.setItem('devhub_user', serialized);
-      } catch (e) {
-        console.warn('[DEV HUB] Falha ao salvar contexto em localStorage.', e);
-      }
-      try {
-        sessionStorage.setItem('devhub_user', serialized);
-      } catch (e) {
-        console.warn('[DEV HUB] Falha ao salvar contexto em sessionStorage.', e);
-      }
+      try { localStorage.setItem('devhub_user', serialized); } catch (e) { }
+      try { sessionStorage.setItem('devhub_user', serialized); } catch (e) { }
     },
 
     async getSession() {
       const supabase = this.getClient();
       if (!supabase) return null;
-
       const { data, error } = await supabase.auth.getSession();
-      if (error) {
-        console.error('[DEV HUB] Erro ao obter sessão:', error);
-        return null;
-      }
+      if (error) return null;
       return data?.session || null;
     },
 
-    // NOVO FLUXO DE LOGIN NUMÉRICO
     async signIn(companyCode, loginCode, pin) {
       const supabase = this.getClient();
       if (!supabase) throw new Error('Supabase não está configurado.');
@@ -75,63 +62,40 @@
       if (!numericPin || numericPin.length !== 6) throw new Error('A senha deve ter 6 dígitos.');
 
       try {
-        // 1. Chama a Edge Function (rapid-handler) para validar e gerar o token
-        const { data: fnData, error: fnError } = await supabase.functions.invoke('rapid-handler', {
+        const { data: fnData, error: fnError } = await supabase.functions.invoke('auth-login', {
           body: { companyCode: code, loginCode: login, pin: numericPin }
         });
 
         if (fnError) {
-          console.error('[DEV HUB] Erro na Edge Function:', fnError);
-          let msg = 'Erro de conexão com o servidor de login.';
+          let msg = 'Erro de conexão com o servidor.';
           if (fnError.context && typeof fnError.context.json === 'function') {
             try {
               const body = await fnError.context.json();
               if (body && body.error) msg = body.error;
             } catch (e) {}
-          } else if (fnError.message) {
-             msg = fnError.message;
           }
           throw new Error(msg);
         }
 
-        if (fnData?.error) {
-          throw new Error(fnData.error);
-        }
+        if (fnData?.error) throw new Error(fnData.error);
 
-        // 2. Usa o token gerado para criar a sessão real no Supabase Auth
         const { data: authData, error: authError } = await supabase.auth.verifyOtp({
           type: 'magiclink',
           token_hash: fnData.token_hash
         });
 
         if (authError || !authData?.user) {
-          console.error('[DEV HUB] Erro no verifyOtp:', authError);
           throw new Error('Não foi possível iniciar a sessão. Token inválido.');
         }
 
-        // CORREÇÃO CRÍTICA: Força o Supabase a ler a sessão do localStorage 
-        // e sincronizar o estado interno antes de navegar para a próxima página.
         await supabase.auth.getSession();
-
         const user = authData.user;
 
-        // 3. Busca os vínculos do usuário
         const { data: list, error: listError } = await supabase.rpc('list_my_memberships');
-
-        if (listError) {
-          console.error('[DEV HUB] Erro ao listar empresas:', listError);
-          await this._safeSignOut(supabase);
-          this._purgeLocalContext();
-          throw new Error('Não foi possível identificar suas empresas.');
-        }
+        if (listError) throw new Error('Não foi possível identificar suas empresas.');
 
         const memberships = Array.isArray(list) ? list : (list ? [list] : []);
-
-        if (memberships.length === 0) {
-          await this._safeSignOut(supabase);
-          this._purgeLocalContext();
-          throw new Error('Sua conta não está vinculada a nenhuma empresa. Contate o administrador.');
-        }
+        if (memberships.length === 0) throw new Error('Sua conta não está vinculada a nenhuma empresa.');
 
         const activeMembership = memberships.find(m => m.organization_id && m.organization_code === code) || memberships[0];
 
@@ -149,33 +113,16 @@
         this._purgeLocalContext();
         throw new Error(msg);
       };
-            this._purgeLocalContext();
-      this._persistLocalContext(sessionUser);
-
-      // FORÇA A LIBERAÇÃO DA TELA CASO O GUARD ANTIGO ESTEJA COM BUG
-      if (document.documentElement.classList.contains('guard-locked')) {
-        document.documentElement.classList.remove('guard-locked');
-      }
-
-      return sessionUser;
 
       const orgActive  = membership.organization_active ?? membership.is_organization_active ?? true;
       const userActive = membership.user_active ?? membership.is_user_active ?? true;
 
       if (orgActive === false) return failAndOut('Esta empresa está desativada.');
-      if (userActive === false) return failAndOut('Seu acesso está desativado. Entre em contato com o administrador da empresa.');
+      if (userActive === false) return failAndOut('Seu acesso está desativado.');
 
       const statusEffective = String(membership.status_effective || 'active').toLowerCase();
-
       if (BLOCKING_STATUSES.includes(statusEffective)) {
-        if (statusEffective === 'banned') return failAndOut('Sua conta está banida.');
-        if (statusEffective === 'suspended') return failAndOut('Sua conta está suspensa.');
-        if (statusEffective === 'inactive') return failAndOut('Sua conta está inativa.');
-        if (statusEffective === 'vacation') return failAndOut('Você está em férias.');
-      }
-
-      if (membership.user_id && membership.user_id !== user.id) {
-        return failAndOut('Não foi possível validar seu acesso.');
+        return failAndOut('Sua conta está ' + statusEffective + '. Entre em contato com o administrador.');
       }
 
       let avatarUrl = null;
@@ -192,11 +139,9 @@
         if (!profileErr && profileRow) {
           profileRead = true;
           avatarUrl = profileRow.avatar_url || null;
-          if (!isPlatformAdmin) {
-            isPlatformAdmin = profileRow.is_platform_admin === true;
-          }
+          if (!isPlatformAdmin) isPlatformAdmin = profileRow.is_platform_admin === true;
         }
-      } catch (e) {}
+      } catch (e) { }
 
       if (!isPlatformAdmin && !profileRead) {
         isPlatformAdmin = await this._fetchPlatformAdminFlag(supabase, user.id);
@@ -222,35 +167,22 @@
 
     async _safeSignOut(supabase) {
       if (!supabase) return;
-      try {
-        await supabase.auth.signOut();
-      } catch (e) {
-        console.warn('[DEV HUB] signOut falhou (ignorado):', e?.message || e);
-      }
+      try { await supabase.auth.signOut(); } catch (e) { }
     },
 
     async _fetchPlatformAdminFlag(supabase, userId) {
       if (!supabase || !userId) return false;
       try {
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('is_platform_admin')
-          .eq('id', userId)
-          .limit(1);
-
+        const { data, error } = await supabase.from('profiles').select('is_platform_admin').eq('id', userId).limit(1);
         if (error) return false;
         return Boolean(data && data[0] && data[0].is_platform_admin === true);
-      } catch (e) {
-        return false;
-      }
+      } catch (e) { return false; }
     },
 
     async requireSession() {
       const session = await this.getSession();
       if (!session) {
-        if (!this.isSigningOut()) {
-          window.location.href = 'index.html';
-        }
+        if (!this.isSigningOut()) window.location.href = 'index.html';
         return null;
       }
 
@@ -266,10 +198,7 @@
 
       try {
         const { data, error } = await supabase.rpc('check_my_status');
-        if (error) {
-          console.warn('[DEV HUB] Guard de status indisponível:', error.message);
-          return false;
-        }
+        if (error) return false;
 
         const row = Array.isArray(data) ? data[0] : data;
         if (!row) return false;
@@ -304,11 +233,10 @@
         const raw = localStorage.getItem('devhub_user') || sessionStorage.getItem('devhub_user');
         if (!raw) return null;
         return JSON.parse(raw);
-      } catch (error) {
-        return null;
-      }
+      } catch (error) { return null; }
     },
 
+    // FUNÇÃO RESTAURADA: Busca o perfil completo para o main.js
     async getProfile(userId) {
       const session = await this.getSession();
       if (!session?.user) {
@@ -328,12 +256,12 @@
       try {
         const { data, error } = await supabase
           .from('profiles')
-          .select('organization_id, role, name, email, avatar_url, is_platform_admin')
+          .select('organization_id, role, role_slug, name, email, avatar_url, is_platform_admin')
           .eq('id', uid)
           .maybeSingle();
 
         if (!error && data) profileRow = data;
-      } catch (e) {}
+      } catch (e) { }
 
       const orgId = profileRow?.organization_id;
       if (!orgId) {
@@ -343,14 +271,9 @@
 
       let organizationName = '';
       try {
-        const { data: orgRow } = await supabase
-          .from('organizations')
-          .select('name')
-          .eq('id', orgId)
-          .maybeSingle();
-
+        const { data: orgRow } = await supabase.from('organizations').select('name').eq('id', orgId).maybeSingle();
         if (orgRow) organizationName = orgRow.name || '';
-      } catch (e) {}
+      } catch (e) { }
 
       const context = {
         user_id: uid,
@@ -366,6 +289,67 @@
 
       this._persistLocalContext(context);
       return context;
+    },
+
+    getCurrentRole() {
+      const stored = this.getStoredUser();
+      if (!stored) return '';
+      return String(stored.role || '').toLowerCase();
+    },
+
+    getCurrentRoleSlug() {
+      const stored = this.getStoredUser();
+      if (!stored) return '';
+      return String(stored.role_slug || '').toLowerCase();
+    },
+
+    hasRole(roles) {
+      if (!Array.isArray(roles) || roles.length === 0) return false;
+      const current = this.getCurrentRole();
+      if (!current) return false;
+      const normalized = roles.map(function (r) { return String(r || '').toLowerCase(); });
+      return normalized.indexOf(current) !== -1;
+    },
+
+    async requireRole(roles) {
+      const session = await this.requireSession();
+      if (!session) return null;
+
+      let context = this.getStoredUser();
+      if (!context || !context.role) context = await this.getProfile(session.user.id);
+
+      if (!context || !this.hasRole(roles)) {
+        window.location.replace(HOME_URL);
+        return null;
+      }
+      return context;
+    },
+
+    roleLabel(role) {
+      const key = String(role || '').trim().toLowerCase();
+      if (!key) return '';
+      if (key === 'platform_admin') return 'Administrador da Plataforma';
+      if (key === 'admin' || key === 'administrador') return 'Administrador';
+      if (key === 'gestor' || key === 'manager') return 'Gestor';
+      if (key === 'leader' || key === 'lider') return 'Líder';
+      if (key === 'user' || key === 'usuario' || key === 'usuário') return 'Funcionário';
+      return key.charAt(0).toUpperCase() + key.slice(1);
+    },
+
+    isPlatformAdmin() {
+      const stored = this.getStoredUser();
+      return Boolean(stored && stored.is_platform_admin === true);
+    },
+
+    async requirePlatformAdmin() {
+      const session = await this.requireSession();
+      if (!session) return null;
+      const stored = this.getStoredUser();
+      if (!stored || stored.is_platform_admin !== true) {
+        window.location.replace(HOME_URL);
+        return null;
+      }
+      return stored;
     },
 
     async signOut() {
@@ -395,7 +379,6 @@
     const feedback         = document.getElementById('login-feedback');
     const togglePassword   = document.getElementById('toggle-password');
 
-    // Máscaras numéricas
     if (loginCodeInput) {
       loginCodeInput.addEventListener('input', function () {
         this.value = this.value.replace(/\D/g, '').slice(0, 5);
@@ -418,7 +401,6 @@
       if (!feedback) return;
       feedback.textContent = '';
       feedback.hidden = true;
-      feedback.className = 'feedback';
     }
 
     function setLoading(loading) {
@@ -426,16 +408,13 @@
       submitButton.disabled = loading;
       submitButton.classList.toggle('is-loading', loading);
       const buttonLabel = submitButton.querySelector('.btn__label');
-      if (buttonLabel) {
-        buttonLabel.textContent = loading ? 'ENTRANDO...' : 'ENTRAR';
-      }
+      if (buttonLabel) buttonLabel.textContent = loading ? 'ENTRANDO...' : 'ENTRAR';
     }
 
     if (togglePassword && passwordInput) {
       togglePassword.addEventListener('click', function () {
         const isPassword = passwordInput.type === 'password';
         passwordInput.type = isPassword ? 'text' : 'password';
-        togglePassword.setAttribute('aria-label', isPassword ? 'Ocultar senha' : 'Mostrar senha');
         togglePassword.setAttribute('aria-pressed', isPassword ? 'true' : 'false');
       });
     }
@@ -448,21 +427,9 @@
       const loginCode = (loginCodeInput?.value || '').trim();
       const password = passwordInput?.value || '';
 
-      if (!companyCode) {
-        showFeedback('Informe o código da empresa.');
-        if (companyCodeInput) companyCodeInput.focus();
-        return;
-      }
-      if (loginCode.length !== 5) {
-        showFeedback('O login deve ter exatamente 5 dígitos.');
-        if (loginCodeInput) loginCodeInput.focus();
-        return;
-      }
-      if (password.length !== 6) {
-        showFeedback('A senha deve ter exatamente 6 dígitos.');
-        if (passwordInput) passwordInput.focus();
-        return;
-      }
+      if (!companyCode) { showFeedback('Informe o código da empresa.'); return; }
+      if (loginCode.length !== 5) { showFeedback('O login deve ter 5 dígitos.'); return; }
+      if (password.length !== 6) { showFeedback('A senha deve ter 6 dígitos.'); return; }
 
       setLoading(true);
       try {
@@ -492,37 +459,24 @@
   Auth.readyPromise = new Promise((resolve, reject) => {
     const file = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
     const publicFiles = ['index.html', 'login.html', ''];
-    
-    if (publicFiles.includes(file)) {
-      resolve(true);
-      return;
-    }
+
+    if (publicFiles.includes(file)) { resolve(true); return; }
 
     document.documentElement.classList.add('auth-checking');
-
-    // Aumentado para 15 segundos para evitar que a lentidão do banco chute o usuário
-    const timeout = setTimeout(() => {
-      console.warn('[Guard] Timeout na validação. Redirecionando...');
-      window.location.replace('index.html');
-    }, 15000);
+    const timeout = setTimeout(() => { window.location.replace('index.html'); }, 15000);
 
     if (typeof Auth !== 'undefined' && typeof Auth.getSession === 'function') {
       Auth.getSession().then(function(session) {
         clearTimeout(timeout);
         if (!session) {
-          if (Auth.isSigningOut && !Auth.isSigningOut()) {
-            window.location.replace('index.html');
-          }
+          if (Auth.isSigningOut && !Auth.isSigningOut()) window.location.replace('index.html');
         } else {
           document.documentElement.classList.remove('auth-checking');
-          resolve(true); 
+          resolve(true);
         }
       }).catch(function(err) {
         clearTimeout(timeout);
-        console.warn('[Guard] Erro:', err);
-        if (Auth.isSigningOut && !Auth.isSigningOut()) {
-          window.location.replace('index.html');
-        }
+        if (Auth.isSigningOut && !Auth.isSigningOut()) window.location.replace('index.html');
       });
     } else {
       clearTimeout(timeout);
@@ -530,9 +484,7 @@
     }
   });
 
-  Auth.requireAuth = async function() {
-    return Auth.readyPromise;
-  };
+  Auth.requireAuth = async function() { return Auth.readyPromise; };
 
   window.Auth = Auth;
 
