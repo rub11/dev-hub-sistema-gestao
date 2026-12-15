@@ -216,3 +216,285 @@
   .modal__foot-actions { flex-direction: column-reverse; }
   .modal__foot-actions .btn { width: 100%; }
 }
+
+/* =========================================================
+   CONFIRM MODAL · Lumen
+   ========================================================= */
+.confirm-modal .modal__backdrop {
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.confirm-dialog {
+  width: 100%;
+  max-width: 460px;
+  background: var(--surface, #14161a);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 16px;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  overflow: hidden;
+  animation: confirmModalIn 0.18s ease-out;
+}
+
+@keyframes confirmModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.confirm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 20px 0;
+}
+
+.confirm-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  color: #f87171;
+}
+
+.confirm-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Variante para ações não destrutivas (ativar/desativar) */
+.confirm-modal[data-variant="warning"] .confirm-icon {
+  background: rgba(249, 115, 22, 0.14);
+  border-color: rgba(249, 115, 22, 0.28);
+  color: #fb923c;
+}
+
+.confirm-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--text-muted, #9ca3af);
+  border: 1px solid transparent;
+  background: transparent;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.confirm-close:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--border, rgba(255, 255, 255, 0.08));
+  color: var(--text, #f9fafb);
+}
+
+.confirm-body {
+  padding: 14px 24px 22px;
+}
+
+.confirm-title {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text, #f9fafb);
+  letter-spacing: -0.01em;
+}
+
+.confirm-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--text-muted, #9ca3af);
+}
+
+.confirm-alert {
+  margin-top: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.confirm-modal[data-variant="warning"] .confirm-alert {
+  background: rgba(249, 115, 22, 0.08);
+  border-color: rgba(249, 115, 22, 0.22);
+  color: #fdba74;
+}
+
+.confirm-alert svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.confirm-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 24px 20px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.07));
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.confirm-submit {
+  min-width: 170px;
+  justify-content: center;
+}
+
+.confirm-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .confirm-foot {
+    flex-direction: column-reverse;
+  }
+  .confirm-foot .btn {
+    width: 100%;
+  }
+}
+
+/* =========================================================
+   USUÁRIOS DA EMPRESA (dentro do modal de detalhes)
+   ========================================================= */
+.org-users-section {
+  border-top: 1px solid var(--border, rgba(255,255,255,0.08));
+  padding-top: 18px;
+}
+
+.org-users-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.org-users-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text, #f9fafb);
+}
+
+.org-users-sub {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted, #9ca3af);
+}
+
+.org-users-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--surface-2, rgba(255,255,255,0.03));
+  border: 1px dashed var(--border, rgba(255,255,255,0.1));
+  color: var(--text-muted, #9ca3af);
+  font-size: 13.5px;
+}
+
+.btn--sm {
+  padding: 7px 12px;
+  font-size: 13px;
+  min-height: 34px;
+}
+
+.company-name-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--text, #f9fafb);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: color .15s;
+}
+
+.company-name-link:hover {
+  color: #fb923c;
+  text-decoration: underline;
+}
+
+.cd-user-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cd-user-name {
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--text, #f9fafb);
+}
+
+.cd-user-email {
+  font-size: 12px;
+  color: var(--text-muted, #9ca3af);
+}
+
+/* Garante rolagem no corpo do modal de detalhes */
+#company-details-modal .modal__dialog {
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#company-details-modal .modal__body {
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* Ajusta a tabela de usuários dentro do modal */
+.org-users-section .table-wrap {
+  margin-top: 8px;
+  border: 1px solid var(--border, rgba(255,255,255,0.08));
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.org-users-section table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.org-users-section th,
+.org-users-section td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.org-users-section th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, #9ca3af);
+  background: rgba(255, 255, 255, 0.025);
+  border-bottom: 1px solid var(--border, rgba(255,255,255,0.08));
+}
+
+.org-users-section td.cell--num,
+.org-users-section th.cell--num {
+  text-align: right;
+  white-space: nowrap;
+}

@@ -152,7 +152,7 @@
         organization_id: membership.organization_id || null,
         organization_name: membership.organization_name || '',
         role: String(membership.user_role || 'user').toLowerCase(),
-        role_slug: String(membership.user_role_slug || '').toLowerCase(),
+        role_slug: String(membership.user_role_slug || membership.user_role || '').toLowerCase(),
         name: membership.user_name || user.user_metadata?.name || '',
         email: membership.user_email || user.email || '',
         is_platform_admin: isPlatformAdmin,
@@ -173,7 +173,11 @@
     async _fetchPlatformAdminFlag(supabase, userId) {
       if (!supabase || !userId) return false;
       try {
-        const { data, error } = await supabase.from('profiles').select('is_platform_admin').eq('id', userId).limit(1);
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('is_platform_admin')
+          .eq('id', userId)
+          .limit(1);
         if (error) return false;
         return Boolean(data && data[0] && data[0].is_platform_admin === true);
       } catch (e) { return false; }
@@ -210,7 +214,7 @@
         try { localStorage.setItem('devhub_signing_out', '1'); } catch (e) { }
         this._purgeLocalContext();
 
-        let url = 'index.html?blocked=' + encodeURIComponent(status);
+        const url = 'index.html?blocked=' + encodeURIComponent(status);
         await this._safeSignOut(supabase);
         window.location.href = url;
         return true;
@@ -236,7 +240,7 @@
       } catch (error) { return null; }
     },
 
-    // FUNÇÃO BLINDADA: Retorna o perfil salvo no login em vez de ir sempre ao banco
+    // Retorna o perfil salvo no login em vez de ir sempre ao banco
     async getProfile(userId) {
       const session = await this.getSession();
       if (!session?.user) {
@@ -246,19 +250,17 @@
 
       const uid = session.user.id;
 
-      // Se já temos o perfil salvo na sessão, usamos ele (Evita RLS e chamadas desnecessárias)
       const stored = this.getStoredUser();
       if (stored && stored.user_id === uid && stored.organization_id) {
         return stored;
       }
 
-      // Se não tiver no storage, tenta buscar no banco
       const supabase = this.getClient();
       let profileRow = null;
       try {
         const { data, error } = await supabase
           .from('profiles')
-          .select('organization_id, role, role_slug, name, email, avatar_url, is_platform_admin')
+          .select('organization_id, role, name, email, avatar_url, is_platform_admin')
           .eq('id', uid)
           .maybeSingle();
 
@@ -273,7 +275,11 @@
 
       let organizationName = '';
       try {
-        const { data: orgRow } = await supabase.from('organizations').select('name').eq('id', orgId).maybeSingle();
+        const { data: orgRow } = await supabase
+          .from('organizations')
+          .select('name')
+          .eq('id', orgId)
+          .maybeSingle();
         if (orgRow) organizationName = orgRow.name || '';
       } catch (e) { }
 
@@ -282,7 +288,7 @@
         organization_id: orgId,
         organization_name: organizationName,
         role: String(profileRow?.role || 'user').toLowerCase(),
-        role_slug: String(profileRow?.role_slug || '').toLowerCase(),
+        role_slug: String(profileRow?.role || '').toLowerCase(),
         name: profileRow?.name || session.user.user_metadata?.name || '',
         email: profileRow?.email || session.user.email || '',
         is_platform_admin: profileRow?.is_platform_admin === true,
@@ -291,6 +297,23 @@
 
       this._persistLocalContext(context);
       return context;
+    },
+
+    async returnToAdminOrigin() {
+      try {
+        const raw = sessionStorage.getItem('devhub_admin_original_context');
+        if (!raw) {
+          window.location.href = 'plataforma.html';
+          return;
+        }
+        const ctx = JSON.parse(raw);
+        this._purgeLocalContext();
+        this._persistLocalContext(ctx);
+        sessionStorage.removeItem('devhub_admin_original_context');
+        window.location.href = 'plataforma.html';
+      } catch (e) {
+        window.location.href = 'plataforma.html';
+      }
     },
 
     getCurrentRole() {
@@ -359,6 +382,7 @@
       try {
         try { sessionStorage.setItem('devhub_signing_out', '1'); } catch (e) { }
         try { localStorage.setItem('devhub_signing_out', '1'); } catch (e) { }
+        try { sessionStorage.removeItem('devhub_admin_original_context'); } catch (e) { }
         this._purgeLocalContext();
         await this._safeSignOut(supabase);
       } finally {
@@ -456,7 +480,7 @@
   });
 
   /* =========================================================
-     GUARD GLOBAL DE AUTENTICAÇÃO (Blindado)
+     GUARD GLOBAL DE AUTENTICAÇÃO
      ========================================================= */
   Auth.readyPromise = new Promise((resolve, reject) => {
     const file = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
@@ -486,7 +510,7 @@
     }
   });
 
-  Auth.requireAuth = async function() { return Auth.readyPromise; };
+  Auth.requireAuth = async function () { return Auth.readyPromise; };
 
   window.Auth = Auth;
 
