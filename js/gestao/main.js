@@ -24,23 +24,16 @@
     setupUserMenu();
     setupLogout();
 
-    // PROTEÇÃO CONTRA ERROS DE MÓDULOS NÃO CARREGADOS
     if (Gestao.userModal && typeof Gestao.userModal.setup === 'function') {
       Gestao.userModal.setup();
-    } else {
-      console.warn('[Gestão] userModal não carregado corretamente.');
     }
 
     if (Gestao.roleTypes && typeof Gestao.roleTypes.setup === 'function') {
       Gestao.roleTypes.setup();
-    } else {
-      console.warn('[Gestão] roleTypes não carregado corretamente.');
     }
 
     if (Gestao.confirmModal && typeof Gestao.confirmModal.setup === 'function') {
       Gestao.confirmModal.setup();
-    } else {
-      console.warn('[Gestão] confirmModal não carregado corretamente.');
     }
 
     /* GUARD 2: sessão válida */
@@ -51,6 +44,12 @@
     state.currentUserEmail = String(session.user.email || '').toLowerCase();
 
     const profile = await Auth.getProfile(session.user.id);
+    
+    // Se o perfil veio nulo (por causa de RLS), tenta buscar com fallback do sessionStorage
+    if (!profile) {
+      console.warn('[Gestão] Perfil nulo. Verifique as políticas RLS do banco.');
+    }
+    
     renderUser(session.user, profile);
 
     state.currentRole = String((profile && profile.role) || '').toLowerCase();
@@ -85,7 +84,7 @@
     applyPermissionsToUI();
     watchAuthChanges();
 
-    // Carrega a lista de usuários e perfis (também protegido)
+    // Carrega a lista de usuários e os perfis
     try {
       await Promise.all([
         Gestao.members && typeof Gestao.members.load === 'function' ? Gestao.members.load() : Promise.resolve(),

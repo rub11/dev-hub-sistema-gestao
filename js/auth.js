@@ -122,7 +122,7 @@
 
       const statusEffective = String(membership.status_effective || 'active').toLowerCase();
       if (BLOCKING_STATUSES.includes(statusEffective)) {
-        return failAndOut('Sua conta está ' + statusEffective + '. Entre em contato com o administrador.');
+        return failAndOut('Sua conta está ' + statusEffective + '.');
       }
 
       let avatarUrl = null;
@@ -236,7 +236,7 @@
       } catch (error) { return null; }
     },
 
-    // FUNÇÃO RESTAURADA: Busca o perfil completo para o main.js
+    // FUNÇÃO BLINDADA: Retorna o perfil salvo no login em vez de ir sempre ao banco
     async getProfile(userId) {
       const session = await this.getSession();
       if (!session?.user) {
@@ -244,14 +244,16 @@
         return null;
       }
 
-      const supabase = this.getClient();
       const uid = session.user.id;
 
+      // Se já temos o perfil salvo na sessão, usamos ele (Evita RLS e chamadas desnecessárias)
       const stored = this.getStoredUser();
-      if (stored && stored.user_id === uid && stored.organization_id && !userId) {
+      if (stored && stored.user_id === uid && stored.organization_id) {
         return stored;
       }
 
+      // Se não tiver no storage, tenta buscar no banco
+      const supabase = this.getClient();
       let profileRow = null;
       try {
         const { data, error } = await supabase

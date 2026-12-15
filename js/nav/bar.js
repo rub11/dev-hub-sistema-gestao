@@ -34,7 +34,7 @@
         '<span class="app-tabs__brand-mark" aria-hidden="true">' +
           '<img src="' + NAV.BRAND_IMAGE + '" alt="" />' +
         '</span>' +
-        '<span class="app-tabs__brand-text">DEV HUB</span>' +
+        '<span class="app-tabs__brand-text">LUMEN</span>' +
       '</a>' +
       '<div class="app-tabs__scroll" id="app-tabs-scroll"></div>' +
       '<button type="button" class="app-tabs__new" id="app-tabs-new" ' +
