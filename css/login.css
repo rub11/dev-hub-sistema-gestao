@@ -291,3 +291,51 @@ input:-webkit-autofill:active {
     padding: 24px;
   }
 }
+
+
+/* LUMEN — ajustes para o novo formulário.
+   Adicionar ao FINAL do css/login.css atual. */
+#login-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.login-form [hidden] {
+  display: none !important;
+}
+.input-group input { min-width: 0; }
+#lumen-organization-picker {
+  display: grid;
+  gap: 14px;
+}
+#lumen-organization-picker label {
+  font-size: 14px;
+  color: #8b95a7;
+}
+#lumen-organization {
+  width: 100%;
+  height: 56px;
+  box-sizing: border-box;
+  border: 1px solid #232a35;
+  background: #11161d;
+  color: #fff;
+  border-radius: 12px;
+  padding: 0 16px;
+  font: inherit;
+  color-scheme: dark;
+}
+#lumen-organization:focus-visible {
+  outline: 2px solid #F97316;
+  outline-offset: 2px;
+}
+.lumen-change-account {
+  border: 0;
+  padding: 8px 0;
+  color: #a5aebc;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+.lumen-change-account:hover { color: #F97316; }
+#login-submit:disabled { opacity: .7; cursor: wait; }

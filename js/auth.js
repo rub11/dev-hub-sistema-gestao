@@ -1,19 +1,18 @@
 /* =========================================================
-   DEV HUB · Autenticação + Guard Global Blindado
+   LUMEN · Autenticação e contexto empresarial
    ========================================================= */
 
 (function () {
   'use strict';
 
   const HOME_URL = 'welcome.html';
-  const BLOCKING_STATUSES = ['banned', 'suspended', 'inactive', 'vacation'];
 
   const Auth = {
 
     isConfigured() {
       return (
         !!window.devHubSupabase &&
-        typeof window.devHubSupabase.auth?.verifyOtp === 'function'
+        typeof window.devHubSupabase.auth?.setSession === 'function'
       );
     },
 
@@ -49,125 +48,69 @@
       return data?.session || null;
     },
 
-    async signIn(companyCode, loginCode, pin) {
+    // Autenticação numérica, sem código da empresa.
+    async signIn(loginCode, password) {
       const supabase = this.getClient();
       if (!supabase) throw new Error('Supabase não está configurado.');
-
-      const code = String(companyCode || '').trim().toUpperCase();
       const login = String(loginCode || '').trim();
-      const numericPin = String(pin || '');
-
-      if (!code) throw new Error('Informe o código da empresa.');
-      if (!login || login.length !== 5) throw new Error('O login deve ter 5 dígitos.');
-      if (!numericPin || numericPin.length !== 6) throw new Error('A senha deve ter 6 dígitos.');
-
+      if (!/^[0-9]{5,19}$/.test(login)) throw new Error('Informe seu login numérico.');
+      if (typeof password !== 'string' || !password.length || password.length > 128) {
+        throw new Error('Informe sua senha.');
+      }
+      const { data, error } = await supabase.functions.invoke('lumen-login', {
+        body: { login, password }
+      });
+      if (error) {
+        let message = 'Não foi possível conectar ao servidor.';
+        try { message = (await error.context.json()).message || message; } catch (_) {}
+        throw new Error(message);
+      }
+      if (!data?.ok || !data.access_token || !data.refresh_token) {
+        throw new Error(data?.message || 'Sessão inválida.');
+      }
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: data.access_token, refresh_token: data.refresh_token
+      });
+      if (sessionError) throw new Error('Não foi possível iniciar a sessão.');
+      this._purgeLocalContext();
       try {
-        const { data: fnData, error: fnError } = await supabase.functions.invoke('auth-login', {
-          body: { companyCode: code, loginCode: login, pin: numericPin }
-        });
-
-        if (fnError) {
-          let msg = 'Erro de conexão com o servidor.';
-          if (fnError.context && typeof fnError.context.json === 'function') {
-            try {
-              const body = await fnError.context.json();
-              if (body && body.error) msg = body.error;
-            } catch (e) {}
-          }
-          throw new Error(msg);
-        }
-
-        if (fnData?.error) throw new Error(fnData.error);
-
-        const { data: authData, error: authError } = await supabase.auth.verifyOtp({
-          type: 'magiclink',
-          token_hash: fnData.token_hash
-        });
-
-        if (authError || !authData?.user) {
-          throw new Error('Não foi possível iniciar a sessão. Token inválido.');
-        }
-
-        await supabase.auth.getSession();
-        const user = authData.user;
-
-        const { data: list, error: listError } = await supabase.rpc('list_my_memberships');
-        if (listError) throw new Error('Não foi possível identificar suas empresas.');
-
-        const memberships = Array.isArray(list) ? list : (list ? [list] : []);
-        if (memberships.length === 0) throw new Error('Sua conta não está vinculada a nenhuma empresa.');
-
-        const activeMembership = memberships.find(m => m.organization_id && m.organization_code === code) || memberships[0];
-
-        return this._applyMembership(supabase, user, activeMembership);
+        const companies = await this.listOrganizations();
+        if (!companies.length) throw new Error('Nenhuma empresa autorizada.');
+        return companies;
       } catch (error) {
+        await this._safeSignOut(supabase);
         throw error;
       }
     },
 
+    async listOrganizations() {
+      const { data, error } = await this.getClient().rpc('lumen_list_available_organizations');
+      if (error) throw new Error('Não foi possível consultar suas empresas.');
+      return Array.isArray(data) ? data : [];
+    },
+
     async _applyMembership(supabase, user, membership) {
-      if (!membership) throw new Error('Empresa inválida.');
-
-      const failAndOut = async (msg) => {
-        await this._safeSignOut(supabase);
-        this._purgeLocalContext();
-        throw new Error(msg);
-      };
-
-      const orgActive  = membership.organization_active ?? membership.is_organization_active ?? true;
-      const userActive = membership.user_active ?? membership.is_user_active ?? true;
-
-      if (orgActive === false) return failAndOut('Esta empresa está desativada.');
-      if (userActive === false) return failAndOut('Seu acesso está desativado.');
-
-      const statusEffective = String(membership.status_effective || 'active').toLowerCase();
-      if (BLOCKING_STATUSES.includes(statusEffective)) {
-        return failAndOut('Sua conta está ' + statusEffective + '.');
+      if (!membership?.organization_id) throw new Error('Empresa inválida.');
+      const { error } = await supabase.rpc('switch_organization', {
+        p_org_id: membership.organization_id
+      });
+      if (error) throw new Error('Não foi possível acessar esta empresa.');
+      const context = await this.getProfile(user.id);
+      if (!context || context.organization_id !== membership.organization_id) {
+        throw new Error('O banco não autorizou esta empresa.');
       }
+      return context;
+    },
 
-      let avatarUrl = null;
-      let isPlatformAdmin = Boolean(membership.is_platform_admin);
-      let profileRead = false;
-
-      try {
-        const { data: profileRow, error: profileErr } = await supabase
-          .from('profiles')
-          .select('avatar_url, is_platform_admin')
-          .eq('id', user.id)
-          .maybeSingle();
-
-        if (!profileErr && profileRow) {
-          profileRead = true;
-          avatarUrl = profileRow.avatar_url || null;
-          if (!isPlatformAdmin) isPlatformAdmin = profileRow.is_platform_admin === true;
-        }
-      } catch (e) { }
-
-      if (!isPlatformAdmin && !profileRead) {
-        isPlatformAdmin = await this._fetchPlatformAdminFlag(supabase, user.id);
-      }
-
-      const sessionUser = {
-        user_id: user.id,
-        organization_id: membership.organization_id || null,
-        organization_name: membership.organization_name || '',
-        role: String(membership.user_role || 'user').toLowerCase(),
-        role_slug: String(membership.user_role_slug || membership.user_role || '').toLowerCase(),
-        name: membership.user_name || user.user_metadata?.name || '',
-        email: membership.user_email || user.email || '',
-        is_platform_admin: isPlatformAdmin,
-        avatar_url: avatarUrl
-      };
-
-      this._purgeLocalContext();
-      this._persistLocalContext(sessionUser);
-
-      return sessionUser;
+    async selectOrganization(organizationId) {
+      const session = await this.getSession();
+      if (!session?.user) throw new Error('Sessão inválida.');
+      return this._applyMembership(this.getClient(), session.user, { organization_id: organizationId });
     },
 
     async _safeSignOut(supabase) {
       if (!supabase) return;
-      try { await supabase.auth.signOut(); } catch (e) { }
+      try { await supabase.auth.signOut({ scope: 'local' }); } catch (e) { }
     },
 
     async _fetchPlatformAdminFlag(supabase, userId) {
@@ -196,40 +139,24 @@
       return session;
     },
 
+    // O contexto real é consultado no banco; em caso de falha, não libera a página.
     async _checkStatusGuard(session) {
-      const supabase = this.getClient();
-      if (!supabase || !session || !session.user) return false;
-
       try {
-        const { data, error } = await supabase.rpc('check_my_status');
-        if (error) return false;
-
-        const row = Array.isArray(data) ? data[0] : data;
-        if (!row) return false;
-
-        const status = String(row.status || 'active').toLowerCase();
-        if (!BLOCKING_STATUSES.includes(status)) return false;
-
-        try { sessionStorage.setItem('devhub_signing_out', '1'); } catch (e) { }
-        try { localStorage.setItem('devhub_signing_out', '1'); } catch (e) { }
-        this._purgeLocalContext();
-
-        const url = 'index.html?blocked=' + encodeURIComponent(status);
-        await this._safeSignOut(supabase);
-        window.location.href = url;
-        return true;
-      } catch (e) {
-        return false;
-      }
+        const context = session?.user && await this.getProfile(session.user.id);
+        if (context) return false;
+      } catch (_) {}
+      this._purgeLocalContext();
+      window.location.replace('index.html');
+      return true;
     },
 
     async redirectIfAuthenticated() {
       const session = await this.getSession();
-      if (session) {
-        window.location.href = HOME_URL;
-        return true;
-      }
-      return false;
+      if (!session) return false;
+      const context = await this.getProfile(session.user.id);
+      if (!context) return false;
+      window.location.href = HOME_URL;
+      return true;
     },
 
     getStoredUser() {
@@ -240,61 +167,39 @@
       } catch (error) { return null; }
     },
 
-    // Retorna o perfil salvo no login em vez de ir sempre ao banco
+    // O cache local serve apenas para exibição. Cargos e empresa são lidos do banco.
     async getProfile(userId) {
       const session = await this.getSession();
-      if (!session?.user) {
+      if (!session?.user || (userId && userId !== session.user.id)) {
         this._purgeLocalContext();
         return null;
       }
-
-      const uid = session.user.id;
-
-      const stored = this.getStoredUser();
-      if (stored && stored.user_id === uid && stored.organization_id) {
-        return stored;
-      }
-
       const supabase = this.getClient();
-      let profileRow = null;
-      try {
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('organization_id, role, name, email, avatar_url, is_platform_admin')
-          .eq('id', uid)
-          .maybeSingle();
-
-        if (!error && data) profileRow = data;
-      } catch (e) { }
-
-      const orgId = profileRow?.organization_id;
-      if (!orgId) {
+      const { data, error } = await supabase.rpc('lumen_get_access_context');
+      const ctx = Array.isArray(data) ? data[0] : data;
+      if (error || !ctx?.organization_id || ctx.user_id !== session.user.id) {
         this._purgeLocalContext();
         return null;
       }
-
-      let organizationName = '';
-      try {
-        const { data: orgRow } = await supabase
-          .from('organizations')
-          .select('name')
-          .eq('id', orgId)
-          .maybeSingle();
-        if (orgRow) organizationName = orgRow.name || '';
-      } catch (e) { }
-
+      const { data: profile, error: profileError } = await supabase.from('profiles')
+        .select('name, avatar_url').eq('id', session.user.id).maybeSingle();
+      const { data: org, error: orgError } = await supabase.from('organizations')
+        .select('name').eq('id', ctx.organization_id).maybeSingle();
+      if (profileError || orgError) {
+        this._purgeLocalContext();
+        return null;
+      }
       const context = {
-        user_id: uid,
-        organization_id: orgId,
-        organization_name: organizationName,
-        role: String(profileRow?.role || 'user').toLowerCase(),
-        role_slug: String(profileRow?.role || '').toLowerCase(),
-        name: profileRow?.name || session.user.user_metadata?.name || '',
-        email: profileRow?.email || session.user.email || '',
-        is_platform_admin: profileRow?.is_platform_admin === true,
-        avatar_url: profileRow?.avatar_url || null
+        user_id: session.user.id,
+        organization_id: ctx.organization_id,
+        organization_name: org?.name || '',
+        role: String(ctx.member_role || 'user').toLowerCase(),
+        role_slug: String(ctx.member_role_slug || ctx.member_role || '').toLowerCase(),
+        name: profile?.name || '',
+        email: '',
+        is_platform_admin: ctx.is_platform_admin === true,
+        avatar_url: profile?.avatar_url || null
       };
-
       this._persistLocalContext(context);
       return context;
     },
@@ -302,18 +207,15 @@
     async returnToAdminOrigin() {
       try {
         const raw = sessionStorage.getItem('devhub_admin_original_context');
-        if (!raw) {
-          window.location.href = 'plataforma.html';
-          return;
+        if (raw) {
+          const ctx = JSON.parse(raw);
+          if (ctx.organization_id) await this.selectOrganization(ctx.organization_id);
         }
-        const ctx = JSON.parse(raw);
-        this._purgeLocalContext();
-        this._persistLocalContext(ctx);
         sessionStorage.removeItem('devhub_admin_original_context');
-        window.location.href = 'plataforma.html';
-      } catch (e) {
-        window.location.href = 'plataforma.html';
+      } catch (_) {
+        this._purgeLocalContext();
       }
+      window.location.href = 'plataforma.html';
     },
 
     getCurrentRole() {
@@ -340,10 +242,8 @@
       const session = await this.requireSession();
       if (!session) return null;
 
-      let context = this.getStoredUser();
-      if (!context || !context.role) context = await this.getProfile(session.user.id);
-
-      if (!context || !this.hasRole(roles)) {
+      const context = await this.getProfile(session.user.id);
+      if (!context || !Array.isArray(roles) || !roles.some(r => String(r).toLowerCase() === context.role)) {
         window.location.replace(HOME_URL);
         return null;
       }
@@ -369,7 +269,7 @@
     async requirePlatformAdmin() {
       const session = await this.requireSession();
       if (!session) return null;
-      const stored = this.getStoredUser();
+      const stored = await this.getProfile(session.user.id);
       if (!stored || stored.is_platform_admin !== true) {
         window.location.replace(HOME_URL);
         return null;
@@ -394,121 +294,123 @@
   /* =========================================================
      FORMULÁRIO DE LOGIN
      ========================================================= */
-  document.addEventListener('DOMContentLoaded', function () {
+  document.addEventListener('DOMContentLoaded', async function () {
     const form = document.getElementById('login-form');
     if (!form) return;
+    const fields = document.getElementById('login-fields');
+    const login = document.getElementById('login-code');
+    const password = document.getElementById('password');
+    const submit = document.getElementById('login-submit');
+    const feedback = document.getElementById('login-feedback');
+    const toggle = document.getElementById('toggle-password');
 
-    const companyCodeInput = document.getElementById('company-code');
-    const loginCodeInput   = document.getElementById('login-code');
-    const passwordInput    = document.getElementById('password');
-    const submitButton     = document.getElementById('login-submit');
-    const feedback         = document.getElementById('login-feedback');
-    const togglePassword   = document.getElementById('toggle-password');
+    // A seleção de empresas é criada apenas após autenticação.
+    const picker = document.createElement('div');
+    picker.id = 'lumen-organization-picker';
+    picker.hidden = true;
+    const label = document.createElement('label');
+    label.htmlFor = 'lumen-organization';
+    label.textContent = 'Escolha a empresa que deseja acessar';
+    const select = document.createElement('select');
+    select.id = 'lumen-organization';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'lumen-change-account';
+    cancel.textContent = 'Entrar com outra conta';
+    picker.append(label, select, cancel);
+    fields.after(picker);
 
-    if (loginCodeInput) {
-      loginCodeInput.addEventListener('input', function () {
-        this.value = this.value.replace(/\D/g, '').slice(0, 5);
-      });
-    }
-    if (passwordInput) {
-      passwordInput.addEventListener('input', function () {
-        this.value = this.value.replace(/\D/g, '').slice(0, 6);
-      });
-    }
-
-    function showFeedback(message, type) {
-      if (!feedback) return;
+    let choosing = false;
+    let busy = false;
+    function show(message) {
       feedback.textContent = message;
-      feedback.className = 'feedback feedback--' + (type || 'error');
       feedback.hidden = false;
     }
-
-    function hideFeedback() {
-      if (!feedback) return;
-      feedback.textContent = '';
-      feedback.hidden = true;
+    function loading(value) {
+      busy = value;
+      submit.disabled = value;
+      submit.classList.toggle('is-loading', value);
+      submit.querySelector('.btn__label').textContent =
+        value ? 'AGUARDE...' : choosing ? 'ACESSAR EMPRESA' : 'ENTRAR';
     }
-
-    function setLoading(loading) {
-      if (!submitButton) return;
-      submitButton.disabled = loading;
-      submitButton.classList.toggle('is-loading', loading);
-      const buttonLabel = submitButton.querySelector('.btn__label');
-      if (buttonLabel) buttonLabel.textContent = loading ? 'ENTRANDO...' : 'ENTRAR';
-    }
-
-    if (togglePassword && passwordInput) {
-      togglePassword.addEventListener('click', function () {
-        const isPassword = passwordInput.type === 'password';
-        passwordInput.type = isPassword ? 'text' : 'password';
-        togglePassword.setAttribute('aria-pressed', isPassword ? 'true' : 'false');
-      });
-    }
-
-    form.addEventListener('submit', async function (event) {
-      event.preventDefault();
-      hideFeedback();
-
-      const companyCode = (companyCodeInput?.value || '').trim().toUpperCase();
-      const loginCode = (loginCodeInput?.value || '').trim();
-      const password = passwordInput?.value || '';
-
-      if (!companyCode) { showFeedback('Informe o código da empresa.'); return; }
-      if (loginCode.length !== 5) { showFeedback('O login deve ter 5 dígitos.'); return; }
-      if (password.length !== 6) { showFeedback('A senha deve ter 6 dígitos.'); return; }
-
-      setLoading(true);
-      try {
-        await Auth.signIn(companyCode, loginCode, password);
-        try { sessionStorage.removeItem('devhub_signing_out'); } catch (e) {}
-        try { localStorage.removeItem('devhub_signing_out'); } catch (e) {}
-        window.location.href = 'welcome.html';
-      } catch (error) {
-        console.error('[DEV HUB] Falha no login:', error);
-        showFeedback(error?.message || 'Não foi possível realizar o login.');
-      } finally {
-        setLoading(false);
+    async function choose(companies) {
+      if (!companies.length) throw new Error('Nenhuma empresa autorizada.');
+      if (companies.length === 1) {
+        await Auth.selectOrganization(companies[0].organization_id);
+        window.location.replace(HOME_URL);
+        return;
       }
-    });
-
-    try { sessionStorage.removeItem('devhub_signing_out'); } catch (e) {}
-    try { localStorage.removeItem('devhub_signing_out'); } catch (e) {}
-
-    Auth.redirectIfAuthenticated().catch(function (error) {
-      console.error('[DEV HUB] Erro ao verificar sessão:', error);
-    });
-  });
-
-  /* =========================================================
-     GUARD GLOBAL DE AUTENTICAÇÃO
-     ========================================================= */
-  Auth.readyPromise = new Promise((resolve, reject) => {
-    const file = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
-    const publicFiles = ['index.html', 'login.html', ''];
-
-    if (publicFiles.includes(file)) { resolve(true); return; }
-
-    document.documentElement.classList.add('auth-checking');
-    const timeout = setTimeout(() => { window.location.replace('index.html'); }, 15000);
-
-    if (typeof Auth !== 'undefined' && typeof Auth.getSession === 'function') {
-      Auth.getSession().then(function(session) {
-        clearTimeout(timeout);
-        if (!session) {
-          if (Auth.isSigningOut && !Auth.isSigningOut()) window.location.replace('index.html');
-        } else {
-          document.documentElement.classList.remove('auth-checking');
-          resolve(true);
-        }
-      }).catch(function(err) {
-        clearTimeout(timeout);
-        if (Auth.isSigningOut && !Auth.isSigningOut()) window.location.replace('index.html');
-      });
-    } else {
-      clearTimeout(timeout);
-      window.location.replace('index.html');
+      select.replaceChildren();
+      for (const company of companies) {
+        const option = document.createElement('option');
+        option.value = company.organization_id;
+        option.textContent = company.organization_name;
+        option.selected = company.selected === true;
+        select.append(option);
+      }
+      choosing = true;
+      fields.hidden = true;
+      password.value = '';
+      picker.hidden = false;
+      select.focus();
     }
+    login.addEventListener('input', () => {
+      login.value = login.value.replace(/\D/g, '').slice(0, 19);
+    });
+    toggle?.addEventListener('click', () => {
+      const reveal = password.type === 'password';
+      password.type = reveal ? 'text' : 'password';
+      toggle.setAttribute('aria-pressed', String(reveal));
+      toggle.setAttribute('aria-label', reveal ? 'Ocultar senha' : 'Mostrar senha');
+    });
+    cancel.addEventListener('click', () => Auth.signOut());
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (busy) return;
+      feedback.hidden = true;
+      loading(true);
+      try {
+        if (choosing) {
+          await Auth.selectOrganization(select.value);
+          window.location.replace(HOME_URL);
+        } else {
+          const companies = await Auth.signIn(login.value, password.value);
+          password.value = '';
+          await choose(companies);
+        }
+      } catch (error) {
+        show(error.message || 'Não foi possível acessar o Lumen.');
+      } finally { loading(false); }
+    });
+    try { sessionStorage.removeItem('devhub_signing_out'); } catch (_) {}
+    try { localStorage.removeItem('devhub_signing_out'); } catch (_) {}
+    loading(true);
+    try {
+      const session = await Auth.getSession();
+      if (session) await choose(await Auth.listOrganizations());
+    } catch (error) {
+      await Auth._safeSignOut(Auth.getClient());
+      Auth._purgeLocalContext();
+      show(error.message || 'Entre novamente.');
+    } finally { loading(false); }
   });
+
+  // Guard global: nenhuma página privada é liberada apenas pelo cache local.
+  Auth.readyPromise = (async () => {
+    const file = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    if (['index.html', 'login.html', ''].includes(file)) return true;
+    document.documentElement.classList.add('auth-checking');
+    const timeout = setTimeout(() => window.location.replace('index.html'), 15000);
+    try {
+      const session = await Auth.requireSession();
+      if (!session) return false;
+      document.documentElement.classList.remove('auth-checking');
+      return true;
+    } catch (_) {
+      window.location.replace('index.html');
+      return false;
+    } finally { clearTimeout(timeout); }
+  })();
 
   Auth.requireAuth = async function () { return Auth.readyPromise; };
 

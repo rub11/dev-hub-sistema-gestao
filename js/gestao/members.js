@@ -1,241 +1,631 @@
 /* =========================================================
-   DEV HUB · Gestão · listagem de usuários
+   LUMEN · Gestão · Listagem de usuários
+   Integração com a identidade global
    ========================================================= */
+
 (function () {
   'use strict';
+
   const Gestao = window.Gestao;
   const state = Gestao.state;
-  const { setText, createCell, formatDate, roleLabel } = Gestao.utils;
+
+  const {
+    setText,
+    createCell,
+    formatDate,
+    roleLabel
+  } = Gestao.utils;
+
   const sb = window.devHubSupabase || window.db;
 
+  let editContext = null;
+  /* =========================================================
+     1. CARREGAR USUÁRIOS PELO BACKEND
+     ========================================================= */
+
   async function load() {
+
     if (state.loading) return;
+
     state.loading = true;
+
     showLoading(true);
 
     try {
-      const user = window.Auth.getStoredUser();
-      if (!user || !user.organization_id) throw new Error('Empresa não identificada.');
-      const orgId = user.organization_id;
 
-      // 1. Busca os membros APENAS da empresa atual
-      const { data: membersData, error: membersError } = await sb
-        .from('organization_members')
-        .select('id, user_id, organization_id, role, role_slug, active, name, email, created_at')
-        .eq('organization_id', orgId)
-        .order('created_at', { ascending: true });
+      // O próprio banco valida a empresa e as permissões.
+      const { data, error } = await sb.rpc(
+        'lumen_list_users'
+      );
 
-      if (membersError) throw membersError;
+      if (error) throw error;
 
-      let rows = membersData || [];
-      
-      // 2. Deduplicação de segurança (se o banco tiver registros repetidos, mantém apenas 1 por user_id)
-      const uniqueRows = [];
-      const seenUsers = new Set();
-      rows.forEach(m => {
-        if (!seenUsers.has(m.user_id)) {
-          seenUsers.add(m.user_id);
-          uniqueRows.push(m);
-        }
-      });
+      state.members = Array.isArray(data) ? data : [];
 
-      // 3. Coleta os IDs para buscar o login_code no profiles
-      const userIds = uniqueRows.map(r => r.user_id).filter(Boolean);
-      let loginMap = {};
+// Consultar autorização real para edição.
+editContext = null;
 
-      if (userIds.length > 0) {
-        const { data: profilesData } = await sb
-          .from('profiles')
-          .select('id, login_code')
-          .in('id', userIds);
+const {
+  data: contextData,
+  error: contextError
+} = await sb.rpc('lumen_get_access_context');
 
-        if (profilesData) {
-          loginMap = profilesData.reduce((acc, p) => {
-            acc[p.id] = p.login_code || '';
-            return acc;
-          }, {});
-        }
-      }
+if (!contextError) {
+  editContext = Array.isArray(contextData)
+    ? contextData[0]
+    : contextData;
+}
 
-      // 4. Mescla os dados
-      state.members = uniqueRows.map(m => ({
-        ...m,
-        login_code: loginMap[m.user_id] || ''
-      }));
+render();
 
-      render();
+
       recomputeStats();
       updateCountLabel();
+
     } catch (error) {
-      console.error('[DEV HUB] Falha ao carregar usuários:', error);
+
+      console.error(
+        '[LUMEN] Falha ao carregar usuários:',
+        error
+      );
+
       state.members = [];
-      showEmptyState('Não foi possível carregar os usuários.', 'Tente novamente.');
-      updateCountLabel();
+
+      showEmptyState(
+        'Não foi possível carregar os usuários.',
+        error?.code === '42501'
+          ? 'Você não possui autorização para esta consulta.'
+          : 'Tente novamente.'
+      );
+
+      setText('stat-total', '—');
+      setText('stat-active', '—');
+      setText('stat-inactive', '—');
+      setText('users-count', 'Consulta indisponível');
+
     } finally {
+
       state.loading = false;
+
       showLoading(false);
+
     }
   }
 
+  /* =========================================================
+     2. RENDERIZAR TABELA
+     ========================================================= */
+
   function render() {
+
     const tbody = document.getElementById('users-body');
-    const wrap  = document.getElementById('users-table-wrap');
+
+    const wrap = document.getElementById(
+      'users-table-wrap'
+    );
+
     if (!tbody || !wrap) return;
 
+    // Remove a coluna antiga de e-mail.
+    const emailHeader = Array.from(
+      wrap.querySelectorAll('thead th')
+    ).find(function (th) {
+
+      return th.textContent.trim().toLowerCase()
+        === 'e-mail';
+
+    });
+
+    if (emailHeader) emailHeader.remove();
+
     if (state.members.length === 0) {
+
       wrap.hidden = true;
-      showEmptyState('Nenhum usuário cadastrado ainda.', 'Use o botão acima para adicionar.');
+
+      showEmptyState(
+        'Nenhum usuário cadastrado.',
+        'Não há usuários vinculados a esta empresa.'
+      );
+
       return;
     }
 
     hideEmptyState();
+
     wrap.hidden = false;
-    tbody.innerHTML = '';
+
+    tbody.replaceChildren();
 
     const fragment = document.createDocumentFragment();
-    state.members.forEach(m => fragment.appendChild(buildRow(m)));
+
+    state.members.forEach(function (member) {
+
+      fragment.appendChild(buildRow(member));
+
+    });
+
     tbody.appendChild(fragment);
+
   }
 
+  /* =========================================================
+     3. MONTAR LINHA DO USUÁRIO
+     ========================================================= */
+
   function buildRow(member) {
-    const isSelf = member.user_id === state.currentUserId;
-    const baseRole = String(member.role || '').toLowerCase();
-    const isActive = member.active !== false;
+
+    const isSelf =
+      member.user_id === state.currentUserId;
+
+    const status = String(
+      member.status || 'active'
+    ).toLowerCase();
+
+    const isActive =
+      member.active !== false &&
+      status === 'active';
+
     const loginCode = member.login_code || '';
 
     const row = document.createElement('tr');
+
     row.dataset.id = member.id;
 
+    // -----------------------------------------------------
     // Nome
+    // -----------------------------------------------------
+
     const nameCell = document.createElement('td');
+
     nameCell.className = 'cell-user';
-    nameCell.innerHTML = `<span>${member.name || '—'}</span>${isSelf ? '<small>Você</small>' : ''}`;
+
+    const name = document.createElement('span');
+
+    name.textContent =
+      member.name || 'Usuário sem nome';
+
+    nameCell.appendChild(name);
+
+    if (isSelf) {
+
+      const selfBadge = document.createElement('small');
+
+      selfBadge.textContent = 'Você';
+
+      nameCell.append(' ', selfBadge);
+
+    }
+
     row.appendChild(nameCell);
 
-    // E-mail
-    row.appendChild(createCell(member.email || '—', 'cell--muted'));
+    // -----------------------------------------------------
+    // Login global
+    // -----------------------------------------------------
 
-    // Login
     const loginCell = document.createElement('td');
-    if (loginCode) {
-      loginCell.innerHTML = `<span class="badge badge--muted" style="font-family:monospace; font-size:13px; font-weight:700;">${loginCode}</span>`;
-    } else {
-      loginCell.innerHTML = `<span class="badge badge--danger" style="font-size:11px;">Pendente</span>`;
+
+    const loginBadge = document.createElement('span');
+
+    loginBadge.className = loginCode
+      ? 'badge badge--muted'
+      : 'badge badge--danger';
+
+    loginBadge.textContent =
+      loginCode || 'Sem login';
+
+    loginBadge.style.fontFamily = 'monospace';
+    loginBadge.style.fontSize = '13px';
+    loginBadge.style.fontWeight = '700';
+
+    loginCell.appendChild(loginBadge);
+
+    if (loginCode && member.login_enabled !== true) {
+
+      const disabledLabel =
+        document.createElement('small');
+
+      disabledLabel.textContent = ' Não habilitado';
+
+      loginCell.appendChild(disabledLabel);
+
     }
+
     row.appendChild(loginCell);
 
+    // -----------------------------------------------------
     // Perfil
+    // -----------------------------------------------------
+
     const roleCell = document.createElement('td');
-    roleCell.innerHTML = `<span class="role-tag">${displayRoleLabel(member)}</span>`;
+
+    const roleTag = document.createElement('span');
+
+    roleTag.className = 'role-tag';
+
+    roleTag.textContent = displayRoleLabel(member);
+
+    roleCell.appendChild(roleTag);
+
     row.appendChild(roleCell);
 
-    // Status
+    // -----------------------------------------------------
+    // Status do vínculo
+    // -----------------------------------------------------
+
+    const statusLabels = {
+      active: 'Ativo',
+      inactive: 'Inativo',
+      suspended: 'Suspenso',
+      banned: 'Bloqueado',
+      vacation: 'Em férias'
+    };
+
     const statusCell = document.createElement('td');
-    statusCell.innerHTML = `<span class="badge ${isActive ? 'badge--success' : 'badge--danger'}">${isActive ? 'Ativo' : 'Inativo'}</span>`;
+
+    const statusBadge = document.createElement('span');
+
+    statusBadge.className = isActive
+      ? 'badge badge--success'
+      : 'badge badge--danger';
+
+    statusBadge.textContent =
+      member.active === false
+        ? 'Inativo'
+        : statusLabels[status] || 'Restrito';
+
+    statusCell.appendChild(statusBadge);
+
     row.appendChild(statusCell);
 
-    // Data
-    row.appendChild(createCell(formatDate(member.created_at), 'cell--muted'));
+    // -----------------------------------------------------
+    // Data de cadastro
+    // -----------------------------------------------------
 
-    // Ações (Agora mostra botões mesmo para o próprio usuário, mas com restrições)
-    row.appendChild(buildActionsCell(member, { isSelf, isActive }));
+    row.appendChild(
+      createCell(
+        formatDate(member.created_at),
+        'cell--muted'
+      )
+    );
+
+    // -----------------------------------------------------
+    // Ações
+    // -----------------------------------------------------
+
+    row.appendChild(
+      buildActionsCell(member, {
+        isSelf,
+        isActive
+      })
+    );
+
     return row;
+
   }
+
+  /* =========================================================
+     4. IDENTIFICAR NOME DO PERFIL
+     ========================================================= */
 
   function displayRoleLabel(member) {
-    const slug = String(member.role_slug || member.role || '').toLowerCase();
-    if (slug) {
-      const rt = (state.roleTypes || []).find(r => String(r.slug || '').toLowerCase() === slug);
-      if (rt) return rt.label;
+
+    const slug = String(
+      member.role_slug || member.role || ''
+    ).toLowerCase();
+
+    const roleType = (state.roleTypes || []).find(
+      function (item) {
+
+        return String(
+          item.slug || ''
+        ).toLowerCase() === slug;
+
+      }
+    );
+
+    if (roleType) {
+
+      return roleType.label;
+
     }
-    return roleLabel(String(member.role || '').toLowerCase());
+
+    return roleLabel(
+      String(member.role || '').toLowerCase()
+    );
+
   }
 
+  /* =========================================================
+     5. BOTÕES DE AÇÕES
+     Temporariamente desabilitados durante a migração.
+     ========================================================= */
+
   function buildActionsCell(member, meta) {
+
     const cell = document.createElement('td');
+
     cell.className = 'cell--num';
 
     const wrap = document.createElement('div');
+
     wrap.className = 'row-actions';
 
-    // BOTÃO EDITAR (Sempre aparece, até para o próprio usuário)
+    // Botão editar.
+
     const editBtn = document.createElement('button');
+
     editBtn.type = 'button';
     editBtn.className = 'row-action';
-    editBtn.title = 'Editar Usuário';
-    editBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-    editBtn.addEventListener('click', () => Gestao.userModal.open(member));
+   
+    // Apenas o administrador da plataforma pode editar.
+
+const canEdit =
+  editContext?.is_platform_admin === true &&
+  editContext?.member_role === 'admin' &&
+  editContext?.organization_id === member.organization_id;
+
+editBtn.disabled = !canEdit;
+
+editBtn.title = canEdit
+  ? 'Editar usuário'
+  : 'Você não possui autorização para editar';
+
+editBtn.setAttribute('aria-label', 'Editar usuário');
+
+editBtn.addEventListener('click', function () {
+
+  if (!canEdit) return;
+
+  Gestao.userModal.open(member);
+
+});
+
+    editBtn.innerHTML = `
+      <svg viewBox="0 0 24 24"
+           fill="none"
+           stroke="currentColor"
+           stroke-width="1.8">
+        <path d="M12 20h9"/>
+        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+      </svg>
+    `;
+
     wrap.appendChild(editBtn);
 
-    // BOTÃO ATIVAR/DESATIVAR (Só aparece se NÃO for o próprio usuário)
+    // Não permite desativar ou excluir o próprio usuário.
+
     if (!meta.isSelf) {
+
       const toggleBtn = document.createElement('button');
+
       toggleBtn.type = 'button';
       toggleBtn.className = 'row-action';
-      toggleBtn.title = meta.isActive ? 'Desativar' : 'Ativar';
-      toggleBtn.innerHTML = meta.isActive
-        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18.36 6.64A9 9 0 1 1 5.64 6.64"/><path d="M12 2v10"/></svg>'
-        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 6 9 17l-5-5"/></svg>';
-      toggleBtn.addEventListener('click', () => Gestao.confirmModal.confirmAction('toggle', member));
-      wrap.appendChild(toggleBtn);
-    }
+      toggleBtn.title = 'Alterar status — em atualização';
+      toggleBtn.disabled = true;
 
-    // BOTÃO EXCLUIR (Só aparece se NÃO for o próprio usuário)
-    if (!meta.isSelf) {
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'row-action row-action--danger';
-      delBtn.title = 'Excluir Acesso';
-      delBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
-      delBtn.addEventListener('click', () => Gestao.confirmModal.confirmAction('delete', member));
-      wrap.appendChild(delBtn);
+      toggleBtn.innerHTML = meta.isActive
+        ? `
+          <svg viewBox="0 0 24 24"
+               fill="none"
+               stroke="currentColor"
+               stroke-width="1.8">
+            <path d="M18.36 6.64A9 9 0 1 1 5.64 6.64"/>
+            <path d="M12 2v10"/>
+          </svg>
+        `
+        : `
+          <svg viewBox="0 0 24 24"
+               fill="none"
+               stroke="currentColor"
+               stroke-width="1.8">
+            <path d="M20 6 9 17l-5-5"/>
+          </svg>
+        `;
+
+      wrap.appendChild(toggleBtn);
+
+      const deleteBtn = document.createElement('button');
+
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'row-action row-action--danger';
+      deleteBtn.title = 'Excluir acesso — em atualização';
+      deleteBtn.disabled = true;
+
+      deleteBtn.innerHTML = `
+        <svg viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="1.8">
+          <path d="M3 6h18"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+          <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>
+        </svg>
+      `;
+
+      wrap.appendChild(deleteBtn);
+
     }
 
     cell.appendChild(wrap);
+
     return cell;
+
   }
+
+  /* =========================================================
+     6. ATUALIZAR INDICADORES
+     ========================================================= */
 
   function recomputeStats() {
-    let active = 0, inactive = 0;
-    state.members.forEach(m => {
-      if (m.active === false) inactive += 1;
-      else active += 1;
+
+    let active = 0;
+    let inactive = 0;
+
+    state.members.forEach(function (member) {
+
+      const status = String(
+        member.status || 'active'
+      ).toLowerCase();
+
+      if (
+        member.active === false ||
+        status !== 'active'
+      ) {
+
+        inactive += 1;
+
+      } else {
+
+        active += 1;
+
+      }
+
     });
-    setText('stat-total', String(state.members.length));
+
+    setText(
+      'stat-total',
+      String(state.members.length)
+    );
+
     setText('stat-active', String(active));
+
     setText('stat-inactive', String(inactive));
+
   }
+
+  /* =========================================================
+     7. CONTAGEM DE USUÁRIOS
+     ========================================================= */
 
   function updateCountLabel() {
+
     const label = document.getElementById('users-count');
+
     if (!label) return;
+
     const total = state.members.length;
-    label.textContent = total === 0 ? 'Nenhum usuário' : (total === 1 ? '1 usuário' : total + ' usuários');
+
+    label.textContent = total === 0
+      ? 'Nenhum usuário'
+      : total === 1
+        ? '1 usuário'
+        : total + ' usuários';
+
   }
+
+  /* =========================================================
+     8. ESTADO DE CARREGAMENTO
+     ========================================================= */
 
   function showLoading(isLoading) {
-    const loading = document.getElementById('users-loading');
-    const wrap    = document.getElementById('users-table-wrap');
-    const empty   = document.getElementById('users-empty');
-    if (!loading) return;
-    loading.hidden = !isLoading;
-    if (isLoading) { if (wrap) wrap.hidden = true; if (empty) empty.hidden = true; }
+
+    const loading =
+      document.getElementById('users-loading');
+
+    const wrap =
+      document.getElementById('users-table-wrap');
+
+    const empty =
+      document.getElementById('users-empty');
+
+    if (loading) {
+
+      loading.hidden = !isLoading;
+
+    }
+
+    if (isLoading) {
+
+      if (wrap) wrap.hidden = true;
+
+      if (empty) empty.hidden = true;
+
+    }
+
   }
 
+  /* =========================================================
+     9. ESTADO VAZIO OU ERRO
+     ========================================================= */
+
   function showEmptyState(title, text) {
-    const empty = document.getElementById('users-empty');
-    const titleEl = document.getElementById('users-empty-title');
-    const textEl = document.getElementById('users-empty-text');
+
+    const empty =
+      document.getElementById('users-empty');
+
+    const titleEl =
+      document.getElementById('users-empty-title');
+
+    const textEl =
+      document.getElementById('users-empty-text');
+
     if (!empty) return;
-    if (titleEl) titleEl.textContent = title;
-    if (textEl) textEl.textContent = text;
+
+    if (titleEl) {
+
+      titleEl.textContent = title;
+
+    }
+
+    if (textEl) {
+
+      textEl.textContent = text;
+
+    }
+
     empty.hidden = false;
+
   }
 
   function hideEmptyState() {
-    const empty = document.getElementById('users-empty');
-    if (empty) empty.hidden = true;
+
+    const empty =
+      document.getElementById('users-empty');
+
+    if (empty) {
+
+      empty.hidden = true;
+
+    }
+
   }
 
-  Gestao.members = { load };
+  /* =========================================================
+     10. PROTEÇÃO TEMPORÁRIA DOS MODAIS ANTIGOS
+     ========================================================= */
+
+  document.addEventListener(
+    'DOMContentLoaded',
+    function () {
+
+      const buttons = [
+        'new-user-btn',
+        'role-types-open-btn'
+      ];
+
+      buttons.forEach(function (id) {
+
+        const button = document.getElementById(id);
+
+        if (button) {
+
+          button.disabled = true;
+
+          button.title = 'Em atualização';
+
+        }
+
+      });
+
+    }
+  );
+
+  /* =========================================================
+     11. EXPORTAR MÓDULO
+     ========================================================= */
+
+  Gestao.members = {
+    load
+  };
+
 })();
