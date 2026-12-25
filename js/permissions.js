@@ -10,14 +10,15 @@
    5. Permissões desconhecidas são negadas.
    6. Atualização dinâmica de permissões.
    7. Proteção contra respostas antigas.
-   8. Compatibilidade com os módulos existentes.
+   8. Gestão limitada para gestores.
+   9. Catálogo atualizado com 52 permissões.
    ========================================================= */
 
 (function () {
   'use strict';
 
   /* =====================================================
-     1. CATÁLOGO DE PERMISSÕES CONHECIDAS
+     1. CATÁLOGO DE PERMISSÕES
      ===================================================== */
 
   const CAPABILITIES = Object.freeze([
@@ -77,10 +78,17 @@
     'reports.view',
     'reports.export',
 
+    // Gestão administrativa completa
     'management.view',
     'management.roles',
     'management.users',
 
+    // Gestão limitada de usuários
+    'management.users.view',
+    'management.users.status',
+    'management.users.history',
+
+    // Administração da plataforma
     'platform'
 
   ]);
@@ -95,13 +103,9 @@
      ===================================================== */
 
   const DEFAULTS = Object.freeze({
-
     user: Object.freeze([]),
-
     gestor: Object.freeze([]),
-
     admin: Object.freeze([])
-
   });
 
 
@@ -110,29 +114,18 @@
      ===================================================== */
 
   const state = {
-
     loaded: false,
-
     loading: false,
-
     capabilities: Object.create(null),
-
     roleSlug: '',
-
     role: '',
-
     userId: null,
-
     organizationId: null,
-
     lastLoadedAt: null,
-
     error: null
-
   };
 
   let loadPromise = null;
-
   let generation = 0;
 
 
@@ -143,31 +136,21 @@
   function getClient() {
 
     const client =
-
       window.devHubSupabase ||
-
       window.db ||
-
       null;
 
     if (
-
       !client ||
-
       typeof client.rpc !== 'function' ||
-
       !client.auth
-
     ) {
-
       throw new Error(
         'Cliente Supabase indisponível.'
       );
-
     }
 
     return client;
-
   }
 
 
@@ -180,29 +163,20 @@
     try {
 
       document.dispatchEvent(
-
         new CustomEvent(eventName, {
-
           detail: detail || {}
-
         })
-
       );
 
     } catch (error) {
 
       console.warn(
-
         '[LUMEN] Falha ao emitir evento:',
-
         eventName,
-
         error
-
       );
 
     }
-
   }
 
 
@@ -213,21 +187,13 @@
   function clearState() {
 
     state.loaded = false;
-
     state.loading = false;
-
     state.capabilities = Object.create(null);
-
     state.roleSlug = '';
-
     state.role = '';
-
     state.userId = null;
-
     state.organizationId = null;
-
     state.lastLoadedAt = null;
-
     state.error = null;
 
   }
@@ -240,23 +206,15 @@
   async function resolveContext(client) {
 
     const {
-
       data: sessionData,
-
       error: sessionError
-
     } = await client.auth.getSession();
 
-
     if (sessionError) {
-
       throw sessionError;
-
     }
 
-
     const session = sessionData?.session;
-
 
     if (!session?.user?.id) {
 
@@ -266,40 +224,24 @@
 
     }
 
-
     const { data, error } = await client.rpc(
-
       'lumen_get_access_context'
-
     );
 
-
     if (error) {
-
       throw error;
-
     }
 
-
     const ctx = Array.isArray(data)
-
       ? (data.length === 1 ? data[0] : null)
-
       : data;
 
-
     if (
-
       !ctx ||
-
       !ctx.user_id ||
-
       !ctx.organization_id ||
-
       !ctx.member_id ||
-
       ctx.user_id !== session.user.id
-
     ) {
 
       throw new Error(
@@ -308,13 +250,9 @@
 
     }
 
-
     const role = String(
-
       ctx.member_role || ''
-
     ).toLowerCase();
-
 
     if (!['admin', 'gestor', 'user'].includes(role)) {
 
@@ -324,30 +262,18 @@
 
     }
 
-
     const roleSlug = String(
-
       ctx.member_role_slug || role
-
     ).toLowerCase();
 
-
     return {
-
       userId: ctx.user_id,
-
       organizationId: ctx.organization_id,
-
       memberId: ctx.member_id,
-
       role: role,
-
       roleSlug: roleSlug,
-
       isPlatformAdmin:
-
         ctx.is_platform_admin === true
-
     };
 
   }
@@ -364,15 +290,10 @@
       a && b &&
 
       a.userId === b.userId &&
-
       a.organizationId === b.organizationId &&
-
       a.memberId === b.memberId &&
-
       a.role === b.role &&
-
       a.roleSlug === b.roleSlug &&
-
       a.isPlatformAdmin === b.isPlatformAdmin
 
     );
@@ -394,31 +315,21 @@
 
     }
 
-
     const next = Object.create(null);
-
     const received = new Set();
 
-
-    // Por padrão, todas as permissões são negadas.
+    // Todas as permissões começam negadas.
 
     CAPABILITIES.forEach(function (cap) {
-
       next[cap] = false;
-
     });
-
 
     data.forEach(function (row) {
 
       if (
-
         !row ||
-
         typeof row.capability !== 'string' ||
-
         typeof row.allowed !== 'boolean'
-
       ) {
 
         throw new Error(
@@ -427,16 +338,13 @@
 
       }
 
-
       const cap = row.capability;
 
+      // Ignorar permissões desconhecidas.
 
       if (!KNOWN_CAPABILITIES.has(cap)) {
-
         return;
-
       }
-
 
       if (received.has(cap)) {
 
@@ -446,15 +354,13 @@
 
       }
 
-
       received.add(cap);
 
       next[cap] = row.allowed === true;
 
     });
 
-
-    // O backend atual deve retornar todo o catálogo.
+    // O backend deve retornar o catálogo completo.
 
     if (received.size !== CAPABILITIES.length) {
 
@@ -463,7 +369,6 @@
       );
 
     }
-
 
     return next;
 
@@ -480,47 +385,31 @@
 
       const client = getClient();
 
-
       // Contexto anterior à consulta.
 
       const contextBefore = await resolveContext(client);
 
-
       if (version !== generation) {
-
         return false;
-
       }
-
 
       const { data, error } = await client.rpc(
-
         'my_capabilities'
-
       );
 
-
       if (error) {
-
         throw error;
-
       }
 
-
       const next = parseCapabilities(data);
-
 
       // Revalidar contexto após consultar permissões.
 
       const contextAfter = await resolveContext(client);
 
-
       if (version !== generation) {
-
         return false;
-
       }
-
 
       if (!sameContext(contextBefore, contextAfter)) {
 
@@ -531,88 +420,90 @@
       }
 
 
-      state.capabilities = next;
+      /* =================================================
+         GESTÃO LIMITADA DE USUÁRIOS
 
-      state.roleSlug = contextAfter.roleSlug;
+         Somente gestores e administradores da plataforma
+         com cargo administrativo na empresa atual.
 
-      state.role = contextAfter.role;
+         Esta proteção complementa o backend.
+         Nenhuma permissão é concedida localmente.
+         ================================================= */
 
-      state.userId = contextAfter.userId;
+      const canManageLimited =
 
-      state.organizationId =
+        contextAfter.role === 'gestor' ||
 
-        contextAfter.organizationId;
+        (
+          contextAfter.role === 'admin' &&
+          contextAfter.isPlatformAdmin === true
+        );
 
-      state.lastLoadedAt = Date.now();
+      if (!canManageLimited) {
 
-      state.error = null;
-
-      state.loaded = true;
-
-      state.loading = false;
-
-
-      gateAll(document);
-
-
-      emit('perms:ready', {
-
-        capabilities: list(),
-
-        roleSlug: state.roleSlug,
-
-        role: state.role,
-
-        organizationId: state.organizationId,
-
-        userId: state.userId
-
-      });
-
-
-      return true;
-
-
-    } catch (error) {
-
-      // Uma requisição antiga não pode apagar
-      // permissões de um carregamento mais recente.
-
-      if (version !== generation) {
-
-        return false;
+        next['management.users.view'] = false;
+        next['management.users.status'] = false;
+        next['management.users.history'] = false;
 
       }
 
 
-      clearState();
+      /* =================================================
+         REGISTRAR PERMISSÕES VALIDADAS
+         ================================================= */
 
+      state.capabilities = next;
+      state.roleSlug = contextAfter.roleSlug;
+      state.role = contextAfter.role;
+      state.userId = contextAfter.userId;
 
-      state.error =
+      state.organizationId =
+        contextAfter.organizationId;
 
-        error?.message ||
-
-        'Falha ao validar permissões.';
-
+      state.lastLoadedAt = Date.now();
+      state.error = null;
+      state.loaded = true;
+      state.loading = false;
 
       gateAll(document);
 
+      emit('perms:ready', {
 
-      console.warn(
-
-        '[LUMEN] Permissões bloqueadas:',
-
-        state.error
-
-      );
-
-
-      emit('perms:error', {
-
-        message: state.error
+        capabilities: list(),
+        roleSlug: state.roleSlug,
+        role: state.role,
+        organizationId: state.organizationId,
+        userId: state.userId
 
       });
 
+      return true;
+
+    } catch (error) {
+
+      // Requisições antigas não podem apagar
+      // permissões de carregamentos mais recentes.
+
+      if (version !== generation) {
+        return false;
+      }
+
+      clearState();
+
+      state.error =
+        error?.message ||
+        'Falha ao validar permissões.';
+
+      gateAll(document);
+
+      console.warn(
+        '[LUMEN] Permissões bloqueadas:',
+        state.error
+      );
+
+      emit('perms:error', {
+        message: state.error
+      });
 
       return false;
 
@@ -628,48 +519,34 @@
   function load(options) {
 
     const force =
-
       options === true ||
-
       options?.force === true;
 
-
     if (loadPromise && !force) {
-
       return loadPromise;
-
     }
-
 
     if (state.loaded && !force) {
-
       return Promise.resolve(true);
-
     }
 
-
     const version = ++generation;
-
 
     clearState();
 
     state.loading = true;
 
-
-    // Enquanto carrega, nenhuma autorização é válida.
+    // Durante o carregamento, nenhuma autorização
+    // é considerada válida.
 
     gateAll(document);
 
-
     emit('perms:loading', {});
-
 
     const task = Promise.resolve()
 
       .then(function () {
-
         return doLoad(version);
-
       })
 
       .finally(function () {
@@ -677,16 +554,13 @@
         if (version === generation) {
 
           loadPromise = null;
-
           state.loading = false;
 
         }
 
       });
 
-
     loadPromise = task;
-
 
     return task;
 
@@ -700,9 +574,7 @@
   function refresh() {
 
     return load({
-
       force: true
-
     });
 
   }
@@ -718,12 +590,9 @@
 
     loadPromise = null;
 
-
     clearState();
 
-
     gateAll(document);
-
 
     emit('perms:reset', {});
 
@@ -737,21 +606,15 @@
   function has(cap) {
 
     if (
-
       state.loaded !== true ||
-
       state.loading === true ||
-
       typeof cap !== 'string' ||
-
       !KNOWN_CAPABILITIES.has(cap)
-
     ) {
 
       return false;
 
     }
-
 
     return state.capabilities[cap] === true;
 
@@ -765,23 +628,15 @@
   function any(caps) {
 
     if (!Array.isArray(caps)) {
-
       return has(caps);
-
     }
-
 
     if (caps.length === 0) {
-
       return false;
-
     }
 
-
     return caps.some(function (cap) {
-
       return has(cap);
-
     });
 
   }
@@ -790,23 +645,15 @@
   function all(caps) {
 
     if (!Array.isArray(caps)) {
-
       return has(caps);
-
     }
-
 
     if (caps.length === 0) {
-
       return false;
-
     }
 
-
     return caps.every(function (cap) {
-
       return has(cap);
-
     });
 
   }
@@ -819,17 +666,12 @@
   function gate(el, cap) {
 
     if (!el) {
-
       return;
-
     }
-
 
     const allowed = has(cap);
 
-
     el.hidden = !allowed;
-
 
     if (allowed) {
 
@@ -848,45 +690,30 @@
 
     const scope = root || document;
 
-
     if (
-
       scope.nodeType === 1 &&
-
       typeof scope.hasAttribute === 'function' &&
-
       scope.hasAttribute('data-perm')
-
     ) {
 
       gate(
-
         scope,
-
         scope.getAttribute('data-perm')
-
       );
 
     }
 
-
     if (typeof scope.querySelectorAll !== 'function') {
-
       return;
-
     }
-
 
     scope.querySelectorAll('[data-perm]')
 
       .forEach(function (el) {
 
         gate(
-
           el,
-
           el.getAttribute('data-perm')
-
         );
 
       });
@@ -901,18 +728,12 @@
   function list() {
 
     if (!state.loaded || state.loading) {
-
       return {};
-
     }
 
-
     return Object.assign(
-
       {},
-
       state.capabilities
-
     );
 
   }
@@ -921,22 +742,15 @@
   function getContext() {
 
     if (!state.loaded || state.loading) {
-
       return null;
-
     }
-
 
     return {
 
       userId: state.userId,
-
       organizationId: state.organizationId,
-
       role: state.role,
-
       roleSlug: state.roleSlug,
-
       lastLoadedAt: state.lastLoadedAt
 
     };
@@ -949,13 +763,9 @@
     return {
 
       loaded: state.loaded,
-
       loading: state.loading,
-
       error: state.error,
-
       lastLoadedAt: state.lastLoadedAt,
-
       organizationId: state.organizationId
 
     };
@@ -966,7 +776,7 @@
   /* =====================================================
      18. API PÚBLICA
 
-     Compatibilidade com os módulos existentes.
+     Compatibilidade com módulos existentes.
      ===================================================== */
 
   window.Perms = {
@@ -1000,21 +810,15 @@
     getStatus: getStatus,
 
     isLoaded: function () {
-
       return state.loaded === true;
-
     },
 
     isLoading: function () {
-
       return state.loading === true;
-
     },
 
     currentSlug: function () {
-
       return state.roleSlug;
-
     }
 
   };
@@ -1031,9 +835,7 @@
       'DOMContentLoaded',
 
       function () {
-
         gateAll(document);
-
       },
 
       { once: true }
