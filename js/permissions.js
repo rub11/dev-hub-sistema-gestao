@@ -1,228 +1,1049 @@
 /* =========================================================
-   DEV HUB · Permissões granulares
+   LUMEN · Motor de permissões granulares
    ---------------------------------------------------------
-   CORREÇÕES APLICADAS:
-   1. Padronização da nomenclatura para `stock.movement` (singular).
+   SEGURANÇA:
+
+   1. Backend como fonte das permissões.
+   2. Nenhuma autorização padrão local.
+   3. Fail-closed em caso de erro.
+   4. Contexto validado pelo Supabase.
+   5. Permissões desconhecidas são negadas.
+   6. Atualização dinâmica de permissões.
+   7. Proteção contra respostas antigas.
+   8. Compatibilidade com os módulos existentes.
    ========================================================= */
 
 (function () {
   'use strict';
 
-  /* Lista canônica de capabilities */
-  const CAPABILITIES = [
+  /* =====================================================
+     1. CATÁLOGO DE PERMISSÕES CONHECIDAS
+     ===================================================== */
+
+  const CAPABILITIES = Object.freeze([
+
     'dashboard.view',
 
-    'sales.view', 'sales.create', 'sales.edit', 'sales.delete',
-    'notes.view', 'notes.create', 'notes.print',
-    'invoices.view', 'invoices.create', 'invoices.cancel', 'invoices.delete',
+    'sales.view',
+    'sales.create',
+    'sales.edit',
+    'sales.delete',
+    'sales.approve',
 
-    'customers.view', 'customers.create', 'customers.edit', 'customers.delete',
+    'notes.view',
+    'notes.create',
+    'notes.print',
 
-    'products.view', 'products.create', 'products.edit', 'products.delete',
+    'invoices.view',
+    'invoices.create',
+    'invoices.cancel',
+    'invoices.delete',
 
-    'stock.view', 'stock.receive', 'stock.movement',
-    'stock.audit', 'stock.report',
+    'customers.view',
+    'customers.create',
+    'customers.edit',
+    'customers.delete',
 
-    'purchases.view', 'purchases.create', 'purchases.approve', 'purchases.cancel',
-    'purchases.receive', 'purchases.dispute', 'purchases.return', 'purchases.reject',
+    'products.view',
+    'products.create',
+    'products.edit',
+    'products.delete',
 
-    'finance.view', 'finance.create', 'finance.pay', 'finance.edit',
-    'finance.settle', 'finance.reverse', 'finance.transfer', 'finance.reconcile', 'finance.cancel',
+    'stock.view',
+    'stock.receive',
+    'stock.movement',
+    'stock.audit',
+    'stock.report',
 
-    'reports.view', 'reports.export',
+    'purchases.view',
+    'purchases.create',
+    'purchases.approve',
+    'purchases.cancel',
+    'purchases.receive',
+    'purchases.dispute',
+    'purchases.return',
+    'purchases.reject',
 
-    'management.view', 'management.roles', 'management.users',
+    'finance.view',
+    'finance.create',
+    'finance.pay',
+    'finance.edit',
+    'finance.settle',
+    'finance.reverse',
+    'finance.transfer',
+    'finance.reconcile',
+    'finance.cancel',
+
+    'reports.view',
+    'reports.export',
+
+    'management.view',
+    'management.roles',
+    'management.users',
 
     'platform'
-  ];
 
-  const DEFAULTS = {
-    user: [
-      'dashboard.view',
-      'sales.view', 'sales.create',
-      'notes.view', 'notes.print',
-      'invoices.view',
-      'customers.view', 'customers.create', 'customers.edit',
-      'products.view',
-      'stock.view',
-      'purchases.view',
-      'finance.view',
-      'reports.view'
-    ],
-    gestor: [
-      'dashboard.view',
-      'sales.view', 'sales.create', 'sales.edit', 'sales.delete',
-      'notes.view', 'notes.print', 'notes.create',
-      'invoices.view', 'invoices.create', 'invoices.cancel', 'invoices.delete',
-      'customers.view', 'customers.create', 'customers.edit', 'customers.delete',
-      'products.view', 'products.create', 'products.edit',
-      'stock.view', 'stock.receive', 'stock.movement',
-      'stock.audit', 'stock.report',
-      'purchases.view', 'purchases.create', 'purchases.approve',
-      'purchases.receive', 'purchases.dispute', 'purchases.return',
-      'finance.view', 'finance.create', 'finance.pay', 'finance.edit',
-      'finance.settle', 'finance.reverse', 'finance.transfer',
-      'reports.view', 'reports.export',
-      'management.view', 'management.roles', 'management.users'
-    ],
-    admin: CAPABILITIES.slice()
-  };
+  ]);
+
+  const KNOWN_CAPABILITIES = new Set(CAPABILITIES);
+
+
+  /* =====================================================
+     2. COMPATIBILIDADE COM MÓDULOS ANTIGOS
+
+     Nenhuma permissão é concedida por DEFAULTS.
+     ===================================================== */
+
+  const DEFAULTS = Object.freeze({
+
+    user: Object.freeze([]),
+
+    gestor: Object.freeze([]),
+
+    admin: Object.freeze([])
+
+  });
+
+
+  /* =====================================================
+     3. ESTADO INTERNO
+     ===================================================== */
 
   const state = {
+
     loaded: false,
-    capabilities: {},
-    roleSlug: ''
+
+    loading: false,
+
+    capabilities: Object.create(null),
+
+    roleSlug: '',
+
+    role: '',
+
+    userId: null,
+
+    organizationId: null,
+
+    lastLoadedAt: null,
+
+    error: null
+
   };
 
   let loadPromise = null;
 
-  function readCtx() {
+  let generation = 0;
+
+
+  /* =====================================================
+     4. CLIENTE SUPABASE
+     ===================================================== */
+
+  function getClient() {
+
+    const client =
+
+      window.devHubSupabase ||
+
+      window.db ||
+
+      null;
+
+    if (
+
+      !client ||
+
+      typeof client.rpc !== 'function' ||
+
+      !client.auth
+
+    ) {
+
+      throw new Error(
+        'Cliente Supabase indisponível.'
+      );
+
+    }
+
+    return client;
+
+  }
+
+
+  /* =====================================================
+     5. EVENTOS INTERNOS
+     ===================================================== */
+
+  function emit(eventName, detail) {
+
     try {
-      const raw =
-        localStorage.getItem('devhub_user') ||
-        sessionStorage.getItem('devhub_user');
-      return raw ? JSON.parse(raw) : null;
-    } catch (e) { return null; }
-  }
 
-  async function resolveContext() {
-    let ctx = readCtx();
-    if (ctx) return ctx;
+      document.dispatchEvent(
 
-    if (window.Auth && typeof window.Auth.getStoredUser === 'function') {
-      ctx = window.Auth.getStoredUser();
-      if (ctx) return ctx;
+        new CustomEvent(eventName, {
+
+          detail: detail || {}
+
+        })
+
+      );
+
+    } catch (error) {
+
+      console.warn(
+
+        '[LUMEN] Falha ao emitir evento:',
+
+        eventName,
+
+        error
+
+      );
+
     }
 
-    if (window.Auth && typeof window.Auth.getSession === 'function') {
-      try {
-        const session = await window.Auth.getSession();
-        if (session && session.user && typeof window.Auth.getProfile === 'function') {
-          ctx = await window.Auth.getProfile(session.user.id);
-        }
-      } catch (e) {
-        console.warn('[DEV HUB] Perms: falha ao resolver contexto via Auth.', e);
-      }
-    }
-
-    return ctx || null;
   }
 
-  function load() {
-    if (state.loaded) return Promise.resolve();
-    if (loadPromise) return loadPromise;
-    loadPromise = doLoad();
-    return loadPromise;
+
+  /* =====================================================
+     6. LIMPAR AUTORIZAÇÕES
+     ===================================================== */
+
+  function clearState() {
+
+    state.loaded = false;
+
+    state.loading = false;
+
+    state.capabilities = Object.create(null);
+
+    state.roleSlug = '';
+
+    state.role = '';
+
+    state.userId = null;
+
+    state.organizationId = null;
+
+    state.lastLoadedAt = null;
+
+    state.error = null;
+
   }
 
-  async function doLoad() {
-    const ctx = await resolveContext();
 
-    if (!ctx) {
-      loadPromise = null;
-      console.warn('[DEV HUB] Perms.load: contexto ainda indisponível.');
-      return;
+  /* =====================================================
+     7. VALIDAR CONTEXTO NO BACKEND
+     ===================================================== */
+
+  async function resolveContext(client) {
+
+    const {
+
+      data: sessionData,
+
+      error: sessionError
+
+    } = await client.auth.getSession();
+
+
+    if (sessionError) {
+
+      throw sessionError;
+
     }
 
-    const base = String(ctx.role || 'user').toLowerCase();
-    const slug = String(ctx.role_slug || '').toLowerCase();
-    state.roleSlug = slug;
 
-    const next = {};
-    const baseDefaults = DEFAULTS[base] || DEFAULTS.user;
-    baseDefaults.forEach(function (cap) {
-      next[cap] = true;
+    const session = sessionData?.session;
+
+
+    if (!session?.user?.id) {
+
+      throw new Error(
+        'Sessão autenticada indisponível.'
+      );
+
+    }
+
+
+    const { data, error } = await client.rpc(
+
+      'lumen_get_access_context'
+
+    );
+
+
+    if (error) {
+
+      throw error;
+
+    }
+
+
+    const ctx = Array.isArray(data)
+
+      ? (data.length === 1 ? data[0] : null)
+
+      : data;
+
+
+    if (
+
+      !ctx ||
+
+      !ctx.user_id ||
+
+      !ctx.organization_id ||
+
+      !ctx.member_id ||
+
+      ctx.user_id !== session.user.id
+
+    ) {
+
+      throw new Error(
+        'Contexto empresarial não autorizado.'
+      );
+
+    }
+
+
+    const role = String(
+
+      ctx.member_role || ''
+
+    ).toLowerCase();
+
+
+    if (!['admin', 'gestor', 'user'].includes(role)) {
+
+      throw new Error(
+        'Cargo-base inválido.'
+      );
+
+    }
+
+
+    const roleSlug = String(
+
+      ctx.member_role_slug || role
+
+    ).toLowerCase();
+
+
+    return {
+
+      userId: ctx.user_id,
+
+      organizationId: ctx.organization_id,
+
+      memberId: ctx.member_id,
+
+      role: role,
+
+      roleSlug: roleSlug,
+
+      isPlatformAdmin:
+
+        ctx.is_platform_admin === true
+
+    };
+
+  }
+
+
+  /* =====================================================
+     8. COMPARAR CONTEXTOS
+     ===================================================== */
+
+  function sameContext(a, b) {
+
+    return Boolean(
+
+      a && b &&
+
+      a.userId === b.userId &&
+
+      a.organizationId === b.organizationId &&
+
+      a.memberId === b.memberId &&
+
+      a.role === b.role &&
+
+      a.roleSlug === b.roleSlug &&
+
+      a.isPlatformAdmin === b.isPlatformAdmin
+
+    );
+
+  }
+
+
+  /* =====================================================
+     9. VALIDAR RESPOSTA DE PERMISSÕES
+     ===================================================== */
+
+  function parseCapabilities(data) {
+
+    if (!Array.isArray(data) || data.length === 0) {
+
+      throw new Error(
+        'Nenhuma permissão autorizada pelo backend.'
+      );
+
+    }
+
+
+    const next = Object.create(null);
+
+    const received = new Set();
+
+
+    // Por padrão, todas as permissões são negadas.
+
+    CAPABILITIES.forEach(function (cap) {
+
+      next[cap] = false;
+
     });
 
-    try {
-      if (window.db && typeof window.db.rpc === 'function') {
-        const { data, error } = await window.db.rpc('my_capabilities');
-        if (!error && Array.isArray(data)) {
-          data.forEach(function (row) {
-            next[row.capability] = row.allowed === true;
-          });
-        } else if (error) {
-          console.warn('[DEV HUB] Perms: falha ao ler do banco, mantendo defaults.', error);
-        }
+
+    data.forEach(function (row) {
+
+      if (
+
+        !row ||
+
+        typeof row.capability !== 'string' ||
+
+        typeof row.allowed !== 'boolean'
+
+      ) {
+
+        throw new Error(
+          'Resposta de permissões inválida.'
+        );
+
       }
-    } catch (e) {
-      console.warn('[DEV HUB] Perms: erro inesperado no overlay do banco.', e);
+
+
+      const cap = row.capability;
+
+
+      if (!KNOWN_CAPABILITIES.has(cap)) {
+
+        return;
+
+      }
+
+
+      if (received.has(cap)) {
+
+        throw new Error(
+          'Permissão duplicada na resposta.'
+        );
+
+      }
+
+
+      received.add(cap);
+
+      next[cap] = row.allowed === true;
+
+    });
+
+
+    // O backend atual deve retornar todo o catálogo.
+
+    if (received.size !== CAPABILITIES.length) {
+
+      throw new Error(
+        'Catálogo de permissões incompleto.'
+      );
+
     }
 
-    state.capabilities = next;
-    state.loaded = true;
+
+    return next;
+
+  }
+
+
+  /* =====================================================
+     10. CARREGAR PERMISSÕES DO BACKEND
+     ===================================================== */
+
+  async function doLoad(version) {
 
     try {
-      document.dispatchEvent(new CustomEvent('perms:ready', {
-        detail: {
-          capabilities: Object.assign({}, next),
-          roleSlug: slug
-        }
-      }));
-    } catch (e) { /* ignora */ }
+
+      const client = getClient();
+
+
+      // Contexto anterior à consulta.
+
+      const contextBefore = await resolveContext(client);
+
+
+      if (version !== generation) {
+
+        return false;
+
+      }
+
+
+      const { data, error } = await client.rpc(
+
+        'my_capabilities'
+
+      );
+
+
+      if (error) {
+
+        throw error;
+
+      }
+
+
+      const next = parseCapabilities(data);
+
+
+      // Revalidar contexto após consultar permissões.
+
+      const contextAfter = await resolveContext(client);
+
+
+      if (version !== generation) {
+
+        return false;
+
+      }
+
+
+      if (!sameContext(contextBefore, contextAfter)) {
+
+        throw new Error(
+          'Contexto alterado durante o carregamento.'
+        );
+
+      }
+
+
+      state.capabilities = next;
+
+      state.roleSlug = contextAfter.roleSlug;
+
+      state.role = contextAfter.role;
+
+      state.userId = contextAfter.userId;
+
+      state.organizationId =
+
+        contextAfter.organizationId;
+
+      state.lastLoadedAt = Date.now();
+
+      state.error = null;
+
+      state.loaded = true;
+
+      state.loading = false;
+
+
+      gateAll(document);
+
+
+      emit('perms:ready', {
+
+        capabilities: list(),
+
+        roleSlug: state.roleSlug,
+
+        role: state.role,
+
+        organizationId: state.organizationId,
+
+        userId: state.userId
+
+      });
+
+
+      return true;
+
+
+    } catch (error) {
+
+      // Uma requisição antiga não pode apagar
+      // permissões de um carregamento mais recente.
+
+      if (version !== generation) {
+
+        return false;
+
+      }
+
+
+      clearState();
+
+
+      state.error =
+
+        error?.message ||
+
+        'Falha ao validar permissões.';
+
+
+      gateAll(document);
+
+
+      console.warn(
+
+        '[LUMEN] Permissões bloqueadas:',
+
+        state.error
+
+      );
+
+
+      emit('perms:error', {
+
+        message: state.error
+
+      });
+
+
+      return false;
+
+    }
+
   }
+
+
+  /* =====================================================
+     11. CARREGAMENTO CONTROLADO
+     ===================================================== */
+
+  function load(options) {
+
+    const force =
+
+      options === true ||
+
+      options?.force === true;
+
+
+    if (loadPromise && !force) {
+
+      return loadPromise;
+
+    }
+
+
+    if (state.loaded && !force) {
+
+      return Promise.resolve(true);
+
+    }
+
+
+    const version = ++generation;
+
+
+    clearState();
+
+    state.loading = true;
+
+
+    // Enquanto carrega, nenhuma autorização é válida.
+
+    gateAll(document);
+
+
+    emit('perms:loading', {});
+
+
+    const task = Promise.resolve()
+
+      .then(function () {
+
+        return doLoad(version);
+
+      })
+
+      .finally(function () {
+
+        if (version === generation) {
+
+          loadPromise = null;
+
+          state.loading = false;
+
+        }
+
+      });
+
+
+    loadPromise = task;
+
+
+    return task;
+
+  }
+
+
+  /* =====================================================
+     12. ATUALIZAR PERMISSÕES
+     ===================================================== */
+
+  function refresh() {
+
+    return load({
+
+      force: true
+
+    });
+
+  }
+
+
+  /* =====================================================
+     13. RESET DE SEGURANÇA
+     ===================================================== */
 
   function reset() {
-    state.loaded = false;
-    state.capabilities = {};
-    state.roleSlug = '';
+
+    generation += 1;
+
     loadPromise = null;
+
+
+    clearState();
+
+
+    gateAll(document);
+
+
+    emit('perms:reset', {});
+
   }
+
+
+  /* =====================================================
+     14. VERIFICAR PERMISSÃO INDIVIDUAL
+     ===================================================== */
 
   function has(cap) {
-    if (!cap) return false;
+
+    if (
+
+      state.loaded !== true ||
+
+      state.loading === true ||
+
+      typeof cap !== 'string' ||
+
+      !KNOWN_CAPABILITIES.has(cap)
+
+    ) {
+
+      return false;
+
+    }
+
+
     return state.capabilities[cap] === true;
+
   }
+
+
+  /* =====================================================
+     15. VERIFICAR MÚLTIPLAS PERMISSÕES
+     ===================================================== */
 
   function any(caps) {
-    if (!Array.isArray(caps)) return has(caps);
-    return caps.some(function (c) { return has(c); });
+
+    if (!Array.isArray(caps)) {
+
+      return has(caps);
+
+    }
+
+
+    if (caps.length === 0) {
+
+      return false;
+
+    }
+
+
+    return caps.some(function (cap) {
+
+      return has(cap);
+
+    });
+
   }
+
 
   function all(caps) {
-    if (!Array.isArray(caps)) return has(caps);
-    return caps.every(function (c) { return has(c); });
+
+    if (!Array.isArray(caps)) {
+
+      return has(caps);
+
+    }
+
+
+    if (caps.length === 0) {
+
+      return false;
+
+    }
+
+
+    return caps.every(function (cap) {
+
+      return has(cap);
+
+    });
+
   }
+
+
+  /* =====================================================
+     16. CONTROLAR VISIBILIDADE
+     ===================================================== */
 
   function gate(el, cap) {
-    if (!el) return;
-    const ok = has(cap);
-    el.hidden = !ok;
-    if (ok) {
-      el.removeAttribute('data-perm-hidden');
-    } else {
-      el.setAttribute('data-perm-hidden', '1');
+
+    if (!el) {
+
+      return;
+
     }
+
+
+    const allowed = has(cap);
+
+
+    el.hidden = !allowed;
+
+
+    if (allowed) {
+
+      el.removeAttribute('data-perm-hidden');
+
+    } else {
+
+      el.setAttribute('data-perm-hidden', '1');
+
+    }
+
   }
+
 
   function gateAll(root) {
+
     const scope = root || document;
-    if (scope.nodeType === 1 && typeof scope.hasAttribute === 'function' && scope.hasAttribute('data-perm')) {
-      gate(scope, scope.getAttribute('data-perm'));
+
+
+    if (
+
+      scope.nodeType === 1 &&
+
+      typeof scope.hasAttribute === 'function' &&
+
+      scope.hasAttribute('data-perm')
+
+    ) {
+
+      gate(
+
+        scope,
+
+        scope.getAttribute('data-perm')
+
+      );
+
     }
-    scope.querySelectorAll('[data-perm]').forEach(function (el) {
-      const cap = el.getAttribute('data-perm');
-      gate(el, cap);
-    });
+
+
+    if (typeof scope.querySelectorAll !== 'function') {
+
+      return;
+
+    }
+
+
+    scope.querySelectorAll('[data-perm]')
+
+      .forEach(function (el) {
+
+        gate(
+
+          el,
+
+          el.getAttribute('data-perm')
+
+        );
+
+      });
+
   }
 
-  function expose() {
-    window.Perms = {
-      CAPABILITIES: CAPABILITIES,
-      DEFAULTS: DEFAULTS,
-      load: load,
-      reset: reset,
-      isLoaded: function () { return state.loaded === true; },
-      has: has,
-      can: has,
-      any: any,
-      all: all,
-      gate: gate,
-      gateAll: gateAll,
-      currentSlug: function () { return state.roleSlug; },
-      list: function () { return Object.assign({}, state.capabilities); }
+
+  /* =====================================================
+     17. CONSULTAS DO ESTADO
+     ===================================================== */
+
+  function list() {
+
+    if (!state.loaded || state.loading) {
+
+      return {};
+
+    }
+
+
+    return Object.assign(
+
+      {},
+
+      state.capabilities
+
+    );
+
+  }
+
+
+  function getContext() {
+
+    if (!state.loaded || state.loading) {
+
+      return null;
+
+    }
+
+
+    return {
+
+      userId: state.userId,
+
+      organizationId: state.organizationId,
+
+      role: state.role,
+
+      roleSlug: state.roleSlug,
+
+      lastLoadedAt: state.lastLoadedAt
+
     };
+
   }
 
-  expose();
+
+  function getStatus() {
+
+    return {
+
+      loaded: state.loaded,
+
+      loading: state.loading,
+
+      error: state.error,
+
+      lastLoadedAt: state.lastLoadedAt,
+
+      organizationId: state.organizationId
+
+    };
+
+  }
+
+
+  /* =====================================================
+     18. API PÚBLICA
+
+     Compatibilidade com os módulos existentes.
+     ===================================================== */
+
+  window.Perms = {
+
+    CAPABILITIES: CAPABILITIES,
+
+    DEFAULTS: DEFAULTS,
+
+    load: load,
+
+    refresh: refresh,
+
+    reset: reset,
+
+    has: has,
+
+    can: has,
+
+    any: any,
+
+    all: all,
+
+    gate: gate,
+
+    gateAll: gateAll,
+
+    list: list,
+
+    getContext: getContext,
+
+    getStatus: getStatus,
+
+    isLoaded: function () {
+
+      return state.loaded === true;
+
+    },
+
+    isLoading: function () {
+
+      return state.loading === true;
+
+    },
+
+    currentSlug: function () {
+
+      return state.roleSlug;
+
+    }
+
+  };
+
+
+  /* =====================================================
+     19. PROTEÇÃO VISUAL INICIAL
+     ===================================================== */
+
+  if (document.readyState === 'loading') {
+
+    document.addEventListener(
+
+      'DOMContentLoaded',
+
+      function () {
+
+        gateAll(document);
+
+      },
+
+      { once: true }
+
+    );
+
+  } else {
+
+    gateAll(document);
+
+  }
+
 })();
