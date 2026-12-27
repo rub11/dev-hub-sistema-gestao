@@ -1,417 +1,934 @@
-/* =========================================================
-   DEV HUB · Vendas · payments.js (PDV Edition)
-   ========================================================= */
+/* LUMEN PDV 3.0 | Motor de pagamentos */
 (function () {
   'use strict';
-  const DH = window.DH = window.DH || {};
+
+  const DH = window.DH;
   const { state, utils } = DH;
 
-  const $ = (id) => document.getElementById(id);
-  let rows = [];
+  const $ = id => document.getElementById(id);
+  const money = cents => utils.formatMoney(cents / 100);
 
-  function ensureAtLeastOne() {
-    if (rows.length === 0) {
-      rows.push({ method: '', amount: 0, installment_count: null, installment_value: null, other_description: '' });
+  const empty = () => ({
+    method: '',
+    amount: '',
+    count: 1,
+    description: ''
+  });
+
+  let rows = [empty()];
+
+  function cents(value) {
+
+    if (typeof value === 'number') {
+
+      const n = Math.round(value * 100);
+
+      return Number.isSafeInteger(n) &&
+        Number.isFinite(value) &&
+        Math.abs(value * 100 - n) < 0.0001
+        ? n
+        : null;
+
     }
+
+    const s = String(value ?? '').trim();
+
+    if (!/^\d+(?:[.,]\d{0,2})?$/.test(s)) {
+      return null;
+    }
+
+    const [whole, fraction = ''] =
+      s.replace(',', '.').split('.');
+
+    const n =
+      Number(whole) * 100 +
+      Number(fraction.padEnd(2, '0'));
+
+    return Number.isSafeInteger(n) ? n : null;
+
   }
 
-  function closeAllDropdowns() {
-    document.querySelectorAll('.dh-select-menu').forEach(m => m.classList.remove('is-open'));
+  function methods() {
+
+    return [...new Map(
+      (state.paymentMethods || [])
+        .filter(m => m && m.active === true && m.code)
+        .map(m => [m.code, m])
+    ).values()];
+
+  }
+
+  function totalCents() {
+
+    const subtotal = (state.cart || []).reduce(
+      (sum, item) => sum + (Number(item.subtotal) || 0),
+      0
+    );
+
+    return Math.max(
+      0,
+      Math.round(
+        (subtotal -
+          (Number($('sale-discount')?.value) || 0)) * 100
+      )
+    );
+
+  }
+
+  function rules() {
+    return DH.installments?.getRules?.() || [];
+  }
+
+  function maxInstallments(amount, list) {
+
+    const sorted = list.slice().sort(
+      (a, b) => Number(a.max_value) - Number(b.max_value)
+    );
+
+    const rule = sorted.find(
+      r => amount / 100 <= Number(r.max_value)
+    ) || sorted[sorted.length - 1];
+
+    if (!rule || amount <= 0) return 1;
+
+    let max = Math.max(
+      1,
+      Math.min(
+        120,
+        Math.floor(Number(rule.max_installments) || 1)
+      )
+    );
+
+    const min = Math.max(
+      1,
+      cents(Number(rule.min_installment_value) || 0) || 1
+    );
+
+    while (
+      max > 1 &&
+      Math.floor(amount / max) < min
+    ) {
+      max--;
+    }
+
+    return max;
+
+  }
+
+  // Calculadora pura, sem alteração no banco.
+
+  function calculate(total, entries, catalog, installments) {
+
+    const map = new Map(
+      catalog
+        .filter(m => m.active === true)
+        .map(m => [m.code, m])
+    );
+
+    let cash = 0;
+    let other = 0;
+    let cashRows = 0;
+    let error = '';
+
+    const validRows = [];
+
+    const fail = s => {
+      if (!error) error = s;
+    };
+
+    if (!Number.isSafeInteger(total) || total <= 0) {
+      fail('Informe produtos com total maior que zero.');
+    }
+
+    if (!entries.length) {
+      fail('Informe uma forma de pagamento.');
+    }
+
+    entries.forEach(r => {
+
+      const m = map.get(r.method);
+      const amount = cents(r.amount);
+
+      if (!m) {
+        fail('Selecione uma forma de pagamento ativa.');
+        return;
+      }
+
+      if (amount === null || amount <= 0) {
+
+        fail(
+          'Informe um valor positivo com até duas casas decimais.'
+        );
+
+        return;
+
+      }
+
+      if (
+        r.method === 'other' &&
+        !String(r.description || '').trim()
+      ) {
+        fail('Descreva a outra forma de pagamento.');
+      }
+
+      const count = Number(r.count);
+
+      if (
+        !Number.isInteger(count) ||
+        count < 1 ||
+        (
+          m.category === 'credit'
+            ? count > maxInstallments(amount, installments)
+            : count !== 1
+        )
+      ) {
+
+        fail(
+          'Parcelamento não permitido para este valor ou forma.'
+        );
+
+      }
+
+      if (
+        m.allow_partial === false &&
+        entries.length > 1
+      ) {
+
+        fail(
+          'Esta forma não permite pagamento dividido.'
+        );
+
+      }
+
+      if (m.category === 'cash') {
+
+        cash += amount;
+        cashRows++;
+
+      } else {
+
+        other += amount;
+
+      }
+
+      validRows.push({
+        row: r,
+        method: m,
+        amount,
+        count
+      });
+
+    });
+
+    if (!Number.isSafeInteger(cash + other)) {
+      fail('Valor fora do limite de cálculo.');
+    }
+
+    if (cashRows > 1) {
+      fail('Utilize apenas uma linha de dinheiro.');
+    }
+
+    if (other > total) {
+      fail('Pagamento sem dinheiro excede o total.');
+    }
+
+    const cashApplied = Math.min(
+      cash,
+      Math.max(0, total - other)
+    );
+
+    if (cash > 0 && cashApplied === 0) {
+      fail('Não há saldo a pagar em dinheiro.');
+    }
+
+    const change =
+      other <= total
+        ? cash - cashApplied
+        : 0;
+
+    const allocated = other + cashApplied;
+
+    const remaining = Math.max(
+      0,
+      total - allocated
+    );
+
+    if (remaining > 0) {
+      fail('Ainda falta completar o pagamento.');
+    }
+
+    return {
+
+      total,
+      cash,
+      other,
+      cashApplied,
+      change,
+      allocated,
+      remaining,
+
+      received: cash + other,
+
+      valid: !error,
+
+      error,
+
+      validRows
+
+    };
+
+  }
+
+  function breakdown() {
+
+    return calculate(
+      totalCents(),
+      rows,
+      methods(),
+      rules()
+    );
+
+  }
+
+  function make(tag, className, value) {
+
+    const el = document.createElement(tag);
+
+    if (className) el.className = className;
+
+    if (value !== undefined) {
+      el.textContent = value;
+    }
+
+    return el;
+
+  }
+
+  function option(select, value, label) {
+
+    const el = make('option', '', label);
+
+    el.value = value;
+
+    select.append(el);
+
+  }
+
+  function installmentsFor(row, select) {
+
+    const amount = cents(row.amount) || 0;
+
+    const max = maxInstallments(
+      amount,
+      rules()
+    );
+
+    const signature = amount + ':' + max;
+
+    if (select.dataset.signature === signature) return;
+
+    select.dataset.signature = signature;
+
+    if (row.count > max || row.count < 1) {
+      row.count = 1;
+    }
+
+    select.replaceChildren();
+
+    for (let n = 1; n <= max; n++) {
+
+      const part = Math.round(amount / n);
+
+      option(
+        select,
+        String(n),
+        n === 1
+          ? 'À vista'
+          : n + 'x de aprox. ' + money(part)
+      );
+
+    }
+
+    select.value = String(row.count);
+
   }
 
   function render() {
+
     const list = $('payments-list');
+
     if (!list) return;
-    ensureAtLeastOne();
 
-    const rawMethods = state.paymentMethods || [];
-    const methods = [];
-    const seen = new Set();
-    rawMethods.forEach(m => {
-      if (!seen.has(m.code)) { seen.add(m.code); methods.push(m); }
-    });
+    if (!rows.length) rows = [empty()];
 
-    list.innerHTML = rows.map((row, i) => {
-      const isCredit = row.method === 'credit_card';
-      const isOther = row.method === 'other';
-      const canRemove = rows.length > 1;
-      const currentLabel = row.method ? (methods.find(m => m.code === row.method)?.label || 'Selecione…') : 'Selecione…';
-      const options = methods.map(m => `<div class="dh-select-option ${m.code === row.method ? 'is-selected' : ''}" data-value="${m.code}">${m.label}</div>`).join('');
+    list.replaceChildren();
 
-      let instLabel = '1x à vista';
-      if (row.installment_count > 1 && row.installment_value) {
-        instLabel = `${row.installment_count}x de ${utils.formatMoney(row.installment_value)}`;
-      }
+    rows.forEach((row, i) => {
 
-      return `
-        <div class="payment-row" data-idx="${i}">
-          <div class="dh-select" data-action="method-wrap">
-            <button type="button" class="dh-select-trigger">
-              <span>${currentLabel}</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
-            <div class="dh-select-menu">
-              <div class="dh-select-option ${!row.method ? 'is-selected' : ''}" data-value="">Selecione…</div>
-              ${options}
-            </div>
-          </div>
+      const el = make('div', 'payment-row');
 
-          <div class="payment-row__amount">
-            <input type="number" min="0" step="0.01" inputmode="decimal"
-                   value="${row.amount ? row.amount.toFixed(2) : ''}"
-                   placeholder="0,00" data-action="amount" />
-          </div>
-          
-          <button type="button" class="payment-row__remove" data-action="remove" ${canRemove ? '' : 'disabled'} aria-label="Remover forma">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-          </button>
+      el.dataset.idx = String(i);
 
-          ${isOther ? `
-            <div class="payment-row__other">
-              <input type="text" class="payment-row__other-input" placeholder="Especifique..." value="${row.other_description || ''}" data-action="other-desc" required />
-            </div>
-          ` : ''}
+      const method = make('select');
 
-          ${isCredit ? `
-            <div class="payment-row__installments">
-              <label>Parcelas</label>
-              <div class="dh-select" data-action="installments-wrap" style="width: 140px;">
-                <button type="button" class="dh-select-trigger" style="height:32px;">
-                  <span data-role="inst-label">${instLabel}</span>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                </button>
-                <div class="dh-select-menu" data-role="inst-menu"></div>
-              </div>
-            </div>
-          ` : ''}
-        </div>
-      `;
-    }).join('');
+      method.setAttribute(
+        'aria-label',
+        'Forma de pagamento ' + (i + 1)
+      );
 
-    list.querySelectorAll('.payment-row').forEach(el => {
-      const idx = Number(el.dataset.idx);
+      method.style.cssText =
+        'width:100%;min-width:0;font:inherit';
 
-      const wrap = el.querySelector('[data-action="method-wrap"]');
-      const trigger = wrap.querySelector('.dh-select-trigger');
-      const menu = wrap.querySelector('.dh-select-menu');
+      option(method, '', 'Selecione...');
 
-      trigger.addEventListener('click', (e) => {
-        e.preventDefault(); e.stopPropagation();
-        const isOpen = menu.classList.contains('is-open');
-        closeAllDropdowns();
-        if (!isOpen) menu.classList.add('is-open');
+      methods().forEach(m => {
+
+        option(
+          method,
+          m.code,
+          m.label || m.code
+        );
+
       });
 
-      menu.querySelectorAll('.dh-select-option').forEach(opt => {
-        opt.addEventListener('click', (e) => {
-          e.stopPropagation();
-          rows[idx].method = opt.dataset.value;
-          rows[idx].installment_count = null;
-          rows[idx].installment_value = null;
-          rows[idx].other_description = '';
-          closeAllDropdowns();
-          render();
-          recalc();
-        });
+      method.value = row.method;
+
+      const selected = methods().find(
+        m => m.code === row.method
+      );
+
+      method.addEventListener('change', () => {
+
+        row.method = method.value;
+        row.count = 1;
+        row.description = '';
+
+        if (
+          (cents(row.amount) || 0) <= 0 &&
+          row.method
+        ) {
+
+          const used = rows
+            .filter(r =>
+              r !== row &&
+              methods().some(m => m.code === r.method)
+            )
+            .reduce(
+              (sum, r) =>
+                sum + Math.max(0, cents(r.amount) || 0),
+              0
+            );
+
+          const left = Math.max(
+            0,
+            totalCents() - used
+          );
+
+          row.amount = left > 0
+            ? (left / 100).toFixed(2).replace('.', ',')
+            : '';
+
+        }
+
+        render();
+
+        $('payments-list')
+          ?.querySelector(
+            '[data-idx="' + i + '"] input'
+          )
+          ?.focus();
+
+        if (
+          methods().find(m => m.code === row.method)
+            ?.category === 'credit'
+        ) {
+
+          DH.installments
+            ?.loadRules?.()
+            .then(recalc)
+            .catch(() => {});
+
+        }
+
       });
 
-      const instWrap = el.querySelector('[data-action="installments-wrap"]');
-      if (instWrap) {
-        const instTrigger = instWrap.querySelector('.dh-select-trigger');
-        const instMenu = instWrap.querySelector('.dh-select-menu');
-        const instLabel = instWrap.querySelector('[data-role="inst-label"]');
+      const wrap = make(
+        'div',
+        'payment-row__amount'
+      );
 
-        instTrigger.addEventListener('click', (e) => {
-          e.preventDefault(); e.stopPropagation();
-          const isOpen = instMenu.classList.contains('is-open');
-          closeAllDropdowns();
-          if (!isOpen) {
-            populateInstallmentsMenu(idx, instMenu, instLabel);
-            instMenu.classList.add('is-open');
-          }
-        });
-      }
+      const amount = make('input');
 
-      el.querySelector('[data-action="amount"]').addEventListener('input', (e) => {
-        const v = Number(String(e.target.value).replace(',', '.')) || 0;
-        rows[idx].amount = Math.max(0, v);
+      amount.type = 'text';
+      amount.inputMode = 'decimal';
+      amount.placeholder = '0,00';
+      amount.value = row.amount;
+
+      amount.setAttribute(
+        'aria-label',
+        selected?.category === 'cash'
+          ? 'Dinheiro entregue pelo cliente'
+          : 'Valor do pagamento'
+      );
+
+      amount.addEventListener('input', () => {
+
+        row.amount = amount.value;
+
         recalc();
+
       });
 
-      const otherInput = el.querySelector('[data-action="other-desc"]');
-      if (otherInput) {
-        otherInput.addEventListener('input', (e) => {
-          rows[idx].other_description = e.target.value;
+      amount.addEventListener('blur', () => {
+
+        const n = cents(row.amount);
+
+        if (n !== null) {
+
+          amount.value = row.amount =
+            (n / 100).toFixed(2).replace('.', ',');
+
+        }
+
+      });
+
+      wrap.append(amount);
+
+      const remove = make(
+        'button',
+        'payment-row__remove',
+        '×'
+      );
+
+      remove.type = 'button';
+
+      remove.setAttribute(
+        'aria-label',
+        'Remover pagamento'
+      );
+
+      remove.addEventListener('click', () => {
+
+        rows.splice(i, 1);
+
+        render();
+
+      });
+
+      el.append(method, wrap, remove);
+
+      if (row.method === 'other') {
+
+        const extra = make(
+          'div',
+          'payment-row__other'
+        );
+
+        const input = make(
+          'input',
+          'payment-row__other-input'
+        );
+
+        input.placeholder =
+          'Descreva a forma de pagamento';
+
+        input.maxLength = 100;
+
+        input.value = row.description;
+
+        input.addEventListener('input', () => {
+
+          row.description = input.value;
+
+          recalc();
+
         });
+
+        extra.append(input);
+
+        el.append(extra);
+
       }
 
-      const rm = el.querySelector('[data-action="remove"]');
-      if (rm) {
-        rm.addEventListener('click', () => {
-          if (rows.length <= 1) return;
-          rows.splice(idx, 1);
-          render();
+      if (selected?.category === 'credit') {
+
+        const extra = make(
+          'div',
+          'payment-row__installments'
+        );
+
+        const select = make('select');
+
+        select.dataset.installments = '1';
+
+        select.setAttribute(
+          'aria-label',
+          'Parcelas'
+        );
+
+        installmentsFor(row, select);
+
+        select.addEventListener('change', () => {
+
+          row.count = Number(select.value);
+
           recalc();
+
         });
+
+        extra.append(
+          make('label', '', 'Parcelas'),
+          select
+        );
+
+        el.append(extra);
+
       }
+
+      list.append(el);
+
     });
 
     recalc();
-  }
 
-  document.addEventListener('click', closeAllDropdowns);
-
-  function populateInstallmentsMenu(idx, menu, labelEl) {
-    const row = rows[idx];
-    let total = Number(row.amount) || 0;
-    if (total <= 0) {
-      total = getTotalFromCart() - getAllocated();
-      if (total <= 0) total = getTotalFromCart();
-    }
-
-    const rules = (DH.installments && DH.installments.getRules) ? DH.installments.getRules() : [];
-    let maxInst = 1;
-
-    if (total > 0 && rules.length > 0) {
-      const sorted = rules.slice().sort((a, b) => Number(a.max_value) - Number(b.max_value));
-      let rule = sorted.find(r => total <= Number(r.max_value)) || sorted[sorted.length - 1];
-      maxInst = Number(rule.max_installments) || 1;
-      const minInst = Number(rule.min_installment_value) || 0;
-      if (minInst > 0) { while (maxInst > 1 && (total / maxInst) < minInst) maxInst -= 1; }
-    }
-    if (maxInst < 1) maxInst = 1;
-
-    let html = '';
-    for (let i = 1; i <= maxInst; i++) {
-      const value = utils.round2(total / i);
-      const label = i === 1 ? `À vista — ${utils.formatMoney(total)}` : `${i}x de ${utils.formatMoney(value)}`;
-      const isSelected = (row.installment_count || 1) === i;
-      html += `<div class="dh-select-option ${isSelected ? 'is-selected' : ''}" data-val="${i}">${label}</div>`;
-    }
-
-    menu.innerHTML = html;
-
-    menu.querySelectorAll('.dh-select-option').forEach(opt => {
-      opt.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const n = Number(opt.dataset.val) || 1;
-        if (Number(row.amount) <= 0) {
-           row.amount = total;
-           const inputAmount = document.querySelector(`.payment-row[data-idx="${idx}"] [data-action="amount"]`);
-           if (inputAmount) inputAmount.value = total.toFixed(2);
-        }
-        rows[idx].installment_count = n;
-        rows[idx].installment_value = total > 0 ? utils.round2(total / n) : null;
-        labelEl.textContent = n === 1 ? '1x à vista' : `${n}x de ${utils.formatMoney(rows[idx].installment_value)}`;
-        menu.classList.remove('is-open');
-        recalc();
-      });
-    });
-  }
-
-  /* =====================================================
-     Cálculo de Valores
-     ===================================================== */
-  function getTotalFromCart() {
-    const subtotal = state.cart.reduce((s, it) => s + (Number(it.subtotal) || 0), 0);
-    const discountEl = $('sale-discount');
-    const discount = discountEl ? (Number(discountEl.value) || 0) : 0;
-    return Math.max(0, utils.round2(subtotal - discount));
-  }
-
-  function getAllocated() {
-    const sum = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
-    return utils.round2(sum);
-  }
-
-  function getPaymentBreakdown() {
-    const totalSale = getTotalFromCart();
-    let nonCashSum = 0;
-    let cashSum = 0;
-
-    rows.forEach(r => {
-      if (r.method === 'cash') cashSum += Number(r.amount) || 0;
-      else nonCashSum += Number(r.amount) || 0;
-    });
-
-    // CORREÇÃO: round2 para blindar contra erro de float (ex: 46.01999999)
-    nonCashSum = utils.round2(nonCashSum);
-    cashSum = utils.round2(cashSum);
-
-    const neededFromCash = utils.round2(Math.max(0, totalSale - nonCashSum));
-    const change = utils.round2(Math.max(0, cashSum - neededFromCash));
-    const appliedCash = utils.round2(Math.max(0, cashSum - change));
-    const totalAllocated = utils.round2(nonCashSum + appliedCash);
-    const remaining = utils.round2(Math.max(0, totalSale - totalAllocated));
-
-    return { totalSale, nonCashSum, cashSum, neededFromCash, change, appliedCash, totalAllocated, remaining };
   }
 
   function recalc() {
-    const { totalSale, change, remaining, totalAllocated } = getPaymentBreakdown();
 
-    const row = $('payments-balance-row');
-    const label = $('payments-balance-label');
-    const value = $('payments-balance');
-    const totalEl = $('payments-total');
-    const allocEl = $('payments-allocated');
+    $('payments-list')
+      ?.querySelectorAll('[data-installments]')
+      .forEach(select => {
 
-    if (totalEl) totalEl.textContent = utils.formatMoney(totalSale);
-    
-    // CORREÇÃO: usa totalAllocated direto do breakdown em vez de recalcular
-    if (allocEl) allocEl.textContent = utils.formatMoney(totalAllocated);
+        const row = rows[
+          Number(
+            select.closest('.payment-row').dataset.idx
+          )
+        ];
 
-    if (row && label && value) {
-      row.classList.remove('payments-summary__row--ok', 'payments-summary__row--warn', 'payments-summary__row--err');
+        if (row) installmentsFor(row, select);
 
-      if (remaining === 0 && totalSale > 0) {
-        row.classList.add('payments-summary__row--ok');
-        label.textContent = 'Pagamento Completo';
-        value.textContent = change > 0 ? `Troco: ${utils.formatMoney(change)}` : 'OK';
-        value.style.color = change > 0 ? 'var(--success)' : 'var(--text)';
-      } else if (remaining > 0) {
-        row.classList.add('payments-summary__row--warn');
-        label.textContent = 'Falta Alocar';
-        value.textContent = utils.formatMoney(remaining);
-        value.style.color = '';
-      } else {
-        row.classList.add('payments-summary__row--err');
-        label.textContent = 'Erro';
-        value.textContent = '—';
-      }
+      });
+
+    const b = breakdown();
+
+    const summary = $('payments-summary');
+
+    if (summary && !$('pdv-payment-received')) {
+
+      const line = make(
+        'div',
+        'payments-summary__row'
+      );
+
+      const strong = make('strong');
+
+      strong.id = 'pdv-payment-received';
+
+      line.append(
+        make('span', '', 'Valor informado'),
+        strong
+      );
+
+      summary.insertBefore(
+        line,
+        $('payments-balance-row')
+      );
+
     }
 
-    if (DH.form && DH.form.refreshSubmitEnabled) DH.form.refreshSubmitEnabled();
+    if ($('payments-total')) {
+      $('payments-total').textContent = money(b.total);
+    }
+
+    if ($('payments-allocated')) {
+
+      $('payments-allocated').textContent =
+        money(b.allocated);
+
+    }
+
+    if ($('pdv-payment-received')) {
+
+      $('pdv-payment-received').textContent =
+        money(b.received);
+
+    }
+
+    const line = $('payments-balance-row');
+    const label = $('payments-balance-label');
+    const value = $('payments-balance');
+
+    if (line && label && value) {
+
+      line.classList.remove(
+
+        'payments-summary__row--ok',
+        'payments-summary__row--warn',
+        'payments-summary__row--err'
+
+      );
+
+      label.textContent = b.valid
+
+        ? (
+          b.change > 0
+            ? 'Troco'
+            : 'Pagamento completo'
+        )
+
+        : (
+          b.remaining > 0
+            ? 'Falta pagar'
+            : 'Pagamento inválido'
+        );
+
+      value.textContent = b.valid
+        ? money(b.change)
+        : b.remaining > 0
+          ? money(b.remaining)
+          : '—';
+
+      line.classList.add(
+
+        b.valid
+          ? 'payments-summary__row--ok'
+          : b.remaining > 0
+            ? 'payments-summary__row--warn'
+            : 'payments-summary__row--err'
+
+      );
+
+    }
+
+    const warn = $('payment-warn');
+
+    if (warn) {
+
+      warn.textContent = b.error;
+
+      warn.hidden = b.valid || !b.total;
+
+    }
+
+    DH.form?.refreshSubmitEnabled?.();
+
   }
 
-  /* =====================================================
-     API Pública
-     ===================================================== */
-  function isBalanced() {
-    return getPaymentBreakdown().remaining === 0;
-  }
+  function serialize(raw = false) {
 
-  function hasPayment() {
-    if (rows.length === 0) return false;
-    const allRowsValid = rows.every(r => {
-      if (!r.method || Number(r.amount) <= 0) return false;
-      if (r.method === 'other' && !r.other_description?.trim()) return false;
-      return true;
-    });
-    return allRowsValid && isBalanced();
-  }
+    const b = breakdown();
 
-  function getPayments() {
-    const { totalSale, nonCashSum, cashSum, neededFromCash, change } = getPaymentBreakdown();
-    let appliedCash = cashSum - change;
+    if (!b.valid) return [];
 
-    return rows.filter(r => r.method && Number(r.amount) > 0).map((r, i) => {
-      let finalAmount = Number(r.amount);
-      if (r.method === 'cash') {
-        finalAmount = Math.min(finalAmount, Math.max(0, appliedCash));
-        appliedCash -= finalAmount;
-      }
+    return b.validRows.map(({
+
+      row,
+      method,
+      amount,
+      count
+
+    }, sort_order) => {
+
+      const applied = method.category === 'cash'
+        ? b.cashApplied
+        : amount;
+
       return {
-        payment_method: r.method,
-        amount: utils.round2(finalAmount),
-        installment_count: r.installment_count || 1,
-        installment_value: r.installment_value || null,
-        other_description: r.other_description || null,
-        sort_order: i
+
+        payment_method: method.code,
+
+        amount: (raw ? amount : applied) / 100,
+
+        tendered_amount: amount / 100,
+
+        installment_count: count,
+
+        installment_value: count > 1
+          ? Math.round(applied / count) / 100
+          : null,
+
+        other_description: row.description || null,
+
+        sort_order
+
       };
+
     });
-  }
 
-  function getRawPayments() {
-    return rows.filter(r => r.method && Number(r.amount) > 0).map((r, i) => ({
-      payment_method: r.method,
-      amount: utils.round2(Number(r.amount)),
-      installment_count: r.installment_count || 1,
-      installment_value: r.installment_value || null,
-      other_description: r.other_description || null,
-      sort_order: i
-    }));
-  }
-
-  function getChangeAmount() {
-    return getPaymentBreakdown().change;
-  }
-
-  function getPrimary() {
-    const list = getPayments();
-    return list.length > 0 ? list[0] : null;
   }
 
   function reset() {
-    rows = [{ method: '', amount: 0, installment_count: null, installment_value: null, other_description: '' }];
+
+    rows = [empty()];
+
     render();
+
   }
 
   function loadFromSale(sale) {
-    rows = [];
-    if (sale && sale.payment_method) {
-      rows.push({
-        method: sale.payment_method,
-        amount: Number(sale.total) || 0,
-        installment_count: sale.installment_count || 1,
-        installment_value: sale.installment_value || null,
-        other_description: sale.other_description || ''
-      });
-    }
-    ensureAtLeastOne();
+
+    const list =
+      Array.isArray(sale?.sale_payments) &&
+      sale.sale_payments.length
+
+        ? sale.sale_payments
+
+        : sale?.payment_method
+
+          ? [{
+
+            payment_method: sale.payment_method,
+            amount: sale.total,
+            installment_count: sale.installment_count
+
+          }]
+
+          : [];
+
+    rows = list.map(p => ({
+
+      method: p.payment_method,
+
+      amount: (
+
+        Number(p.amount) +
+
+        (
+          methods().find(
+            m => m.code === p.payment_method
+          )?.category === 'cash'
+
+            ? Number(sale.change_amount || 0)
+
+            : 0
+        )
+
+      ).toFixed(2).replace('.', ','),
+
+      count: Number(p.installment_count) || 1,
+
+      description: p.other_description || ''
+
+    }));
+
     render();
+
   }
 
   function addPayment(method, amount) {
-    const existingIdx = rows.findIndex(r => r.method === method);
-    
-    if (existingIdx >= 0) {
-      rows[existingIdx].amount = amount;
-    } else {
-      const emptyIdx = rows.findIndex(r => !r.method);
-      if (emptyIdx >= 0) {
-        rows[emptyIdx].method = method;
-        rows[emptyIdx].amount = amount;
-      } else {
-        rows.push({ method, amount, installment_count: null, installment_value: null, other_description: '' });
-      }
+
+    if (!methods().some(m => m.code === method)) {
+      return;
     }
-    
+
+    const row =
+      rows.find(r => r.method === method) ||
+      rows.find(r => !r.method);
+
+    const target = row || empty();
+
+    if (!row) {
+
+      if (rows.length >= 6) return;
+
+      rows.push(target);
+
+    }
+
+    target.method = method;
+
+    target.amount = String(amount);
+
+    target.count = 1;
+
     render();
-    recalc();
+
   }
 
   function setup() {
-    const addBtn = $('add-payment-btn');
-    if (addBtn && !addBtn.__bound) {
-      addBtn.addEventListener('click', () => {
+
+    const btn = $('add-payment-btn');
+
+    if (btn && !btn.__bound) {
+
+      btn.__bound = true;
+
+      btn.addEventListener('click', () => {
+
         if (rows.length >= 6) {
-          if (DH.toast) DH.toast('Máximo de 6 formas por venda.', 'info');
-          return;
+
+          return DH.toast?.(
+            'Máximo de 6 formas por venda.',
+            'info'
+          );
+
         }
-        rows.push({ method: '', amount: 0, installment_count: null, installment_value: null, other_description: '' });
+
+        rows.push(empty());
+
         render();
-        recalc();
+
       });
-      addBtn.__bound = true;
+
     }
+
     reset();
+
   }
 
   DH.payments = {
-    setup, render, recalc, reset,
-    isBalanced, hasPayment, getPayments, getPrimary, getRawPayments,
-    loadFromSale, getTotal: getTotalFromCart, getAllocated, getChangeAmount,
+
+    setup,
+    render,
+    recalc,
+    reset,
+    loadFromSale,
     addPayment,
-    getBreakdown: function() {
-      const b = getPaymentBreakdown();
+
+    getTotal: () => totalCents() / 100,
+
+    getAllocated: () => breakdown().received / 100,
+
+    getChangeAmount: () => breakdown().change / 100,
+
+    isBalanced: () => breakdown().valid,
+
+    hasPayment: () => breakdown().valid,
+
+    getPayments: () => serialize(),
+
+    getRawPayments: () => serialize(true),
+
+    getPrimary: () => serialize()[0] || null,
+
+    getBreakdown: () => {
+
+      const b = breakdown();
+
       return {
-        total: b.totalSale,
-        cashTendered: b.cashSum,
-        cashApplied: b.appliedCash,
-        change: b.change,
-        remaining: b.remaining
+
+        total: b.total / 100,
+
+        cashTendered: b.cash / 100,
+
+        cashApplied: b.cashApplied / 100,
+
+        change: b.change / 100,
+
+        remaining: b.remaining / 100,
+
+        received: b.received / 100,
+
+        valid: b.valid,
+
+        error: b.error
+
       };
-    }
+
+    },
+
+    calculate
+
   };
+
 })();
