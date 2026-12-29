@@ -34,6 +34,70 @@
         } catch (e) {}
       })();
     </script>
+    <!-- Central de Operações Lumen: estilos isolados no módulo de vendas -->
+    <style>
+      #lumen-ops-launch[hidden], #lumen-ops-dialog [hidden] { display: none !important; }
+      #lumen-ops-launch { margin-inline-start: auto; flex-shrink: 0; white-space: nowrap; gap: 8px; }
+      #lumen-ops-launch kbd, #lumen-ops-close kbd { font: 600 11px/1.2 monospace; padding: 3px 5px; border: 1px solid var(--border,#d5dce6); border-radius: 4px; color: var(--text-muted,#536276); background: var(--surface-2,#f1f4f8); }
+      #lumen-ops-dialog { --ops-bg: var(--surface,#fff); --ops-panel: var(--surface-2,#f4f6f9); --ops-text: var(--text,#1b2738); --ops-muted: var(--text-muted,#536276); --ops-border: var(--border,#dce2e9); --ops-accent: #245eb9; --ops-selected: #eaf2ff; --ops-ready-bg: #e5f5eb; --ops-ready: #16683d; --ops-plan-bg: #fbf2de; --ops-plan: #82591c;
+        color: var(--ops-text); background: var(--ops-bg); border: 1px solid var(--ops-border); border-radius: 14px; padding: 0; margin: auto; box-sizing: border-box; width: min(1050px,calc(100vw - 28px)); height: min(740px,calc(100dvh - 28px)); max-width: none; max-height: none; box-shadow: 0 20px 70px #0c172e40; overflow: hidden; }
+      [data-theme="dark"] #lumen-ops-dialog { --ops-accent: #91baff; --ops-selected: #213a60; --ops-ready-bg: #1f4333; --ops-ready: #99e7b5; --ops-plan-bg: #48391d; --ops-plan: #f5d48a; }
+      #lumen-ops-dialog::backdrop { background: rgba(12,20,34,.55); }
+      #lumen-ops-dialog * { box-sizing: border-box; }
+      #lumen-ops-dialog button, #lumen-ops-dialog input, #lumen-ops-dialog select { font: inherit; }
+      #lumen-ops-dialog .lumen-ops-frame { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+      #lumen-ops-dialog .lumen-ops-head { padding: 20px 23px 13px; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+      #lumen-ops-dialog .lumen-ops-head h2 { margin: 0; font-size: 23px; font-weight: 750; letter-spacing: -.025em; }
+      #lumen-ops-dialog .lumen-ops-head p { margin: 5px 0 0; font-size: 13px; color: var(--ops-muted); line-height: 1.4; }
+      #lumen-ops-dialog .lumen-ops-search-row { padding: 0 23px 15px; display: flex; gap: 8px; border-bottom: 1px solid var(--ops-border); }
+      #lumen-ops-search { flex: 1; min-width: 0; border: 1px solid var(--ops-border); border-radius: 8px; padding: 11px 12px; color: var(--ops-text); background: var(--ops-panel); }
+      #lumen-ops-dialog .lumen-ops-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 225px minmax(0,1fr); overflow: hidden; }
+      #lumen-ops-categories { display: flex; flex-direction: column; gap: 4px; padding: 12px 10px; overflow: auto; border-right: 1px solid var(--ops-border); background: var(--ops-panel); }
+      #lumen-ops-dialog .lumen-ops-category { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: start; border: 1px solid transparent; padding: 11px 9px; border-radius: 7px; color: var(--ops-text); background: transparent; cursor: pointer; font-size: 13px; font-weight: 600; }
+      #lumen-ops-dialog .lumen-ops-category[aria-pressed="true"] { background: var(--ops-selected); color: var(--ops-accent); }
+      #lumen-ops-dialog .lumen-ops-category-count { font-size: 11px; color: var(--ops-muted); }
+      #lumen-ops-dialog .lumen-ops-content { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+      #lumen-ops-dialog .lumen-ops-meta { padding: 11px 17px; display: flex; justify-content: space-between; gap: 10px; align-items: center; border-bottom: 1px solid var(--ops-border); }
+      #lumen-ops-count { margin: 0; color: var(--ops-muted); font-size: 13px; }
+      #lumen-ops-status { max-width: 100%; padding: 7px; border: 1px solid var(--ops-border); border-radius: 6px; background: var(--ops-bg); color: var(--ops-text); }
+      #lumen-ops-results { flex: 1; min-height: 0; overflow-y: auto; padding: 0 17px; }
+      #lumen-ops-dialog .lumen-ops-item { padding: 15px 0; border-bottom: 1px solid var(--ops-border); display: flex; align-items: center; justify-content: space-between; gap: 15px; }
+      #lumen-ops-dialog .lumen-ops-item-info { min-width: 0; }
+      #lumen-ops-dialog .lumen-ops-item-title { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+      #lumen-ops-dialog .lumen-ops-item-title h3 { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.4; }
+      #lumen-ops-dialog .lumen-ops-code { font: 650 12px/1.4 monospace; color: var(--ops-muted); }
+      #lumen-ops-dialog .lumen-ops-item-info p { margin: 4px 0 6px; color: var(--ops-muted); font-size: 12.5px; line-height: 1.4; }
+      #lumen-ops-dialog .lumen-ops-tag { display: inline-block; font-size: 11px; color: var(--ops-muted); background: var(--ops-panel); border-radius: 4px; padding: 3px 6px; }
+      #lumen-ops-dialog .lumen-ops-item-action { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+      #lumen-ops-dialog .lumen-ops-status { white-space: nowrap; font-size: 11px; padding: 4px 7px; border-radius: 5px; font-weight: 600; }
+      #lumen-ops-dialog .lumen-ops-status--planned { color: var(--ops-plan); background: var(--ops-plan-bg); }
+      #lumen-ops-dialog .lumen-ops-status--ready { color: var(--ops-ready); background: var(--ops-ready-bg); }
+      #lumen-ops-dialog .lumen-ops-status--context { color: var(--ops-muted); background: var(--ops-panel); }
+      #lumen-ops-dialog .lumen-ops-action { color: var(--ops-accent); background: var(--ops-selected); border: 1px solid var(--ops-accent); padding: 7px 11px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+      #lumen-ops-dialog .lumen-ops-action:disabled { cursor: not-allowed; color: var(--ops-muted); background: var(--ops-panel); border-color: var(--ops-border); }
+      #lumen-ops-detail { padding: 13px 17px; background: var(--ops-panel); border-bottom: 1px solid var(--ops-border); }
+      #lumen-ops-detail h3 { margin: 0 0 6px; font-size: 15px; }
+      #lumen-ops-detail p { margin: 4px 0; color: var(--ops-muted); font-size: 13px; }
+      #lumen-ops-detail-close { margin-top: 8px; }
+      #lumen-ops-dialog .lumen-ops-empty { padding: 40px 12px; text-align: center; }
+      #lumen-ops-dialog .lumen-ops-empty p { color: var(--ops-muted); }
+      #lumen-ops-dialog .lumen-ops-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      #lumen-ops-dialog :focus-visible { outline: 2px solid var(--ops-accent); outline-offset: 2px; }
+      @media (max-width: 700px) {
+        #lumen-ops-dialog { width: calc(100vw - 12px); height: calc(100dvh - 12px); border-radius: 10px; }
+        #lumen-ops-dialog .lumen-ops-head { padding: 14px 12px 10px; }
+        #lumen-ops-dialog .lumen-ops-head h2 { font-size: 18px; }
+        #lumen-ops-dialog .lumen-ops-search-row { padding: 0 12px 10px; }
+        #lumen-ops-dialog .lumen-ops-body { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); }
+        #lumen-ops-categories { flex-direction: row; overflow-x: auto; padding: 7px; border-right: 0; border-bottom: 1px solid var(--ops-border); }
+        #lumen-ops-dialog .lumen-ops-category { flex-shrink: 0; white-space: nowrap; }
+        #lumen-ops-dialog .lumen-ops-meta { padding: 8px 12px; }
+        #lumen-ops-results { padding: 0 12px; }
+        #lumen-ops-dialog .lumen-ops-item { align-items: flex-start; flex-direction: column; gap: 9px; }
+        #lumen-ops-dialog .lumen-ops-item-action { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; }
+      }
+    </style>
+
   </head>
 
   <body class="layout-topnav" data-page="sales">
@@ -315,6 +379,9 @@
                 Selecione o cliente, adicione produtos e finalize.
               </p>
             </div>
+            <button type="button" class="btn btn--ghost" id="lumen-ops-launch" aria-haspopup="dialog" aria-controls="lumen-ops-dialog" hidden>
+              Funções <kbd>F9</kbd>
+            </button>
           </div>
 
           <form id="sale-form" class="sale-form" novalidate>
@@ -1863,6 +1930,44 @@
       aria-atomic="false"
     ></div>
 
+    <!-- Central de Operações do próprio PDV Lumen -->
+    <dialog id="lumen-ops-dialog" role="dialog" aria-labelledby="lumen-ops-title">
+      <div class="lumen-ops-frame">
+        <header class="lumen-ops-head">
+          <div>
+            <h2 id="lumen-ops-title">Central de Operações</h2>
+            <p>Consulte as 50 funções iniciais do PDV. As operações ainda não integradas permanecem bloqueadas.</p>
+          </div>
+          <button type="button" class="btn btn--ghost" id="lumen-ops-close">Fechar <kbd>Esc</kbd></button>
+        </header>
+        <div class="lumen-ops-search-row">
+          <label class="lumen-ops-sr" for="lumen-ops-search">Pesquisar função</label>
+          <input type="search" id="lumen-ops-search" placeholder="Pesquisar por nome ou código" autocomplete="off" />
+          <button type="button" class="btn btn--ghost" id="lumen-ops-clear">Limpar</button>
+        </div>
+        <div class="lumen-ops-body">
+          <nav id="lumen-ops-categories" aria-label="Categorias de funções"></nav>
+          <section class="lumen-ops-content" aria-label="Funções do PDV">
+            <div class="lumen-ops-meta">
+              <p id="lumen-ops-count" role="status" aria-live="polite"></p>
+              <label class="lumen-ops-sr" for="lumen-ops-status">Filtrar integração</label>
+              <select id="lumen-ops-status">
+                <option value="all">Todos os status</option>
+                <option value="shortcut">Com atalho integrado</option>
+                <option value="planned">Em desenvolvimento</option>
+              </select>
+            </div>
+            <section id="lumen-ops-detail" hidden aria-labelledby="lumen-ops-detail-title">
+              <h3 id="lumen-ops-detail-title"></h3>
+              <div id="lumen-ops-detail-body"></div>
+              <button type="button" class="btn btn--ghost" id="lumen-ops-detail-close">Voltar ao catálogo</button>
+            </section>
+            <div id="lumen-ops-results"></div>
+          </section>
+        </div>
+      </div>
+    </dialog>
+
     <!-- Scripts Base -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/supabase.js"></script>
@@ -2110,5 +2215,6 @@
         observer.observe(originalSelect, { childList: true, subtree: true });
       });
     </script>
+   <script src="js/vendas/pdv/central-operacoes.js"></script>
   </body>
 </html>
