@@ -337,6 +337,24 @@
       return;
     }
 
+    if (!DH.pdvAbertura || !DH.pdvAbertura.sessaoValidada()) {
+
+  if (DH.pdvAbertura) {
+
+    DH.pdvAbertura.abrir();
+
+  } else {
+
+    DH.toast(
+      'Módulo de abertura de caixa indisponível.',
+      'error'
+    );
+
+  }
+
+  return;
+}
+
     state.editingSaleId = null;
     state.editingSale = null;
     state.correctingSaleId = null;
