@@ -1800,8 +1800,22 @@
      REGISTRAR VENDA NO SUPABASE
      ========================================================= */
 
-  async function submitCreate(payload) {
-    setSubmitting(true);
+  
+async function submitCreate(payload) {
+
+  if (
+    state.formMode === 'create' &&
+    !state.convertingFromQuote
+  ) {
+    DH.toast(
+      'A finalização do PDV ainda não está disponível.',
+      'error'
+    );
+    return;
+  }
+
+  setSubmitting(true);
+
 
     try {
       const { data, error } = await window.db.rpc(
